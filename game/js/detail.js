@@ -1,4 +1,5 @@
 // The small things that make a street: shop signs, awnings, goods outside, doors, balconies, roofs, power lines, stalls, benches.
+import { walks, onWalk } from './walks.js';
 import * as T from '../lib/three.module.min.js';
 import { city, ground, edgesNear, nearest, at } from './city.js';
 import { world, mats, Geo, PS, pbox, cyl, lin, rnd, insideB, inRing, dryIn, CH } from './world.js';
@@ -124,10 +125,15 @@ function* detailJob(ch, add) {
     if ((c === 10 || (c >= 5 && c <= 7)) && bz < 520 && w > 1.2) for (let s = 6 + E() * 5; s < len - 4; s += 5.5 + E() * 8) for (const sd of [-1, 1]) { if (E() < (c === 10 ? .4 : .62)) continue; const q = side(s, (c === 10 ? Math.max(1.2, w - .9) : w + .95) * sd); if (!q && c !== 10) continue; const x = q ? q[0] : P.x - P.dz * (w - .9) * sd, z = q ? q[1] : P.z + P.dx * (w - .9) * sd; if (!free(x, z, .8) || !dry(x, -z)) continue; const f = Math.atan2(P.dz * sd, -P.dx * sd); G.at(x, ground(x, z), z, f); stall(G, E, (E() * 3) | 0); spots.push([x - Math.sin(f) * .95, z - Math.cos(f) * .95, f, E() < .6 ? 2 : 0]); if (E() < .6) spots.push([x + Math.sin(f) * 1.15 + .4, z + Math.cos(f) * 1.15, f + 3.14, 1]); }
     if (c === 10 && len > 16) for (let s = 5; s < len; s += 9 + E() * 14) { at(e, s, P); if (E() < .5) spots.push([P.x + (E() - .5) * w * 1.4, P.z + (E() - .5) * w * 1.4, E() * 6.28, (E() * 3) | 0]); }
   }
+  // ---- seats and strollers along the walks in the parks
+  const by = walks.along.get(Math.floor(x0 / CH + .5) + ',' + Math.floor(z0 / CH + .5)); if (by) {
+    for (const [x, z, f] of by.seat) { if (!dry(x, -z) || !free(x, z, .8)) continue; nearest(x, z, 8, null, Q); if (Q.e >= 0 && Q.d < city.w[Q.e] + 1) continue; G.at(x, 0, z, f); pbox(G, 0, .42, 0, .85, .06, .24, WOOD); pbox(G, 0, .5, -.24, .85, .42, .04, WOOD); for (const a of [-.7, .7]) pbox(G, a, 0, 0, .05, .42, .2, DARK); if (R() < .3) spots.push([x, z, f, 4]); }
+    for (const [x, z, f] of by.walk) if (R() < (lite ? .22 : .42)) { spots.push([x, z, f, (R() * 3) | 0]); if (R() < .4) spots.push([x + .55, z + .3, f + .1, (R() * 3) | 0]); } yield;
+  }
   // ---- families out on the grass
   for (const a of world.parks) {
     if (a.k !== 4 && a.k !== 5) continue; const ax = Math.max(a.x0, x0), bx = Math.min(a.x1, x0 + CH), ay = Math.max(a.y0, -(z0 + CH)), by = Math.min(a.y1, -z0); if (ax >= bx || ay >= by) continue; const N = Math.min(26, (bx - ax) * (by - ay) / (lite ? 900 : 520));
-    for (let i = 0; i < N; i++) { const x = ax + R() * (bx - ax), y = ay + R() * (by - ay), z = -y; if (!inRing(a.ring, x, y) || !dry(x, y) || !free(x, z, 2)) continue; nearest(x, z, 11, null, Q); if (Q.e >= 0 && Q.d < city.w[Q.e] + 2) continue; G.at(x, ground(x, z), z, R() * 6.28); if (R() < .6) { rug(G, 0, .015, 0, 1.3, 1.7, RUG[(R() * RUG.length) | 0]); pbox(G, .2, .06, .1, .14, .34, .14, STEEL); pbox(G, -.3, .06, .3, .22, .04, .22, CLOTH[3]); const m = 2 + (R() * 3 | 0); for (let q = 0; q < m; q++) { const t = q / m * 6.28 + R(); spots.push([x + Math.cos(t) * 1.1, z + Math.sin(t) * 1.1, Math.atan2(-Math.cos(t), -Math.sin(t)), 4]); } } else { pbox(G, 0, .42, 0, .85, .06, .24, WOOD); pbox(G, 0, .5, -.24, .85, .42, .04, WOOD); for (const q of [-.7, .7]) pbox(G, q, 0, 0, .05, .42, .2, DARK); } if (i % 6 === 0) yield; }
+    for (let i = 0; i < N; i++) { const x = ax + R() * (bx - ax), y = ay + R() * (by - ay), z = -y; if (!inRing(a.ring, x, y) || !dry(x, y) || onWalk(x, z, 2.2) || !free(x, z, 2)) continue; nearest(x, z, 11, null, Q); if (Q.e >= 0 && Q.d < city.w[Q.e] + 2) continue; G.at(x, ground(x, z), z, R() * 6.28); if (R() < .6) { rug(G, 0, .015, 0, 1.3, 1.7, RUG[(R() * RUG.length) | 0]); pbox(G, .2, .06, .1, .14, .34, .14, STEEL); pbox(G, -.3, .06, .3, .22, .04, .22, CLOTH[3]); const m = 2 + (R() * 3 | 0); for (let q = 0; q < m; q++) { const t = q / m * 6.28 + R(); spots.push([x + Math.cos(t) * 1.1, z + Math.sin(t) * 1.1, Math.atan2(-Math.cos(t), -Math.sin(t)), 4]); } } else { pbox(G, 0, .42, 0, .85, .06, .24, WOOD); pbox(G, 0, .5, -.24, .85, .42, .04, WOOD); for (const q of [-.7, .7]) pbox(G, q, 0, 0, .05, .42, .2, DARK); } if (i % 6 === 0) yield; }
   }
   ch.spots = spots; ch.smoke = smoke; yield;
   if (G.ix.length) { const m = new T.Mesh(G.build(), mats.propCut); m.castShadow = m.receiveShadow = true; add(m); } yield;

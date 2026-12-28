@@ -1,5 +1,6 @@
 // Streams the city around the car: road ribbons, buildings, trees, lamps, landmarks, light.
 import * as T from '../lib/three.module.min.js';
+import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
 import { city, ground, near, edgesNear, nearest, degree, at, MOUND } from './city.js';
 import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat } from './mats.js';
 import SHAPES from './shapes.js';
@@ -56,7 +57,7 @@ export function initWorld(renderer) {
   // in 150 m squares and pushed back a little: as two giant triangles its depth was rounded so badly that whole streets sank into it from some angles
   M.ground.polygonOffset = true; M.ground.polygonOffsetFactor = 1; M.ground.polygonOffsetUnits = 4;
   plane = new T.Mesh(new T.PlaneGeometry(6000, 6000, 40, 40).rotateX(-Math.PI / 2), M.ground); plane.renderOrder = -10; plane.receiveShadow = true; plane.frustumCulled = false; scene.add(plane);
-  buildAreas(); buildMound(); buildSpecials(); initTrees();
+  buildAreas(); buildWalks(); buildMound(); buildSpecials(); initTrees();
 }
 
 const AC = ['b59c62', '6f7b3c', 'a89a82', 'b59d78', '7f8a4c', '748748', '8f8a4e', '5d7038', '578a49', 'b0583c', '94845f', 'c2ab87', 'c98f5a', '7c8a4a', '8f8a82', '3d7d92', 'a4936f', 'a7a59d'].map(h => new T.Color('#' + h));
@@ -82,6 +83,7 @@ function buildAreas() {
   }
   const m = new T.Mesh(G.build(), M.area); m.renderOrder = -9; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
 }
+function buildWalks() { loadWalks(city.pathsText, CH); city.pathsText = null; for (const G of walkGeos(Geo, lin)) if (G.ix.length) { const m = new T.Mesh(G.build(), M.area); m.renderOrder = -8.6; m.receiveShadow = true; scene.add(m); } }
 function buildMound() {
   const { MG, MN, MO } = MOUND, g = MOUND.grid(), G = new Geo({ p: 3, n: 3 }), W = MN + 1;
   for (let j = 0; j <= MN; j++) for (let i = 0; i <= MN; i++) {
@@ -315,7 +317,11 @@ function* propMeshes(cx, cz, blds, nbr) {
   for (const a of world.parks) {
     const ax0 = Math.max(a.x0, x0), ax1 = Math.min(a.x1, x0 + CH), ay0 = Math.max(a.y0, -(z0 + CH)), ay1 = Math.min(a.y1, -z0); if (ax0 >= ax1 || ay0 >= ay1) continue;
     const den = { 1: 60, 4: 170, 5: 190, 7: 55, 10: 260 }[a.k], k = Math.min(420, (ax1 - ax0) * (ay1 - ay0) / den * world.quality);
-    for (let i = 0; i < k; i++) { const x = ax0 + R() * (ax1 - ax0), y = ay0 + R() * (ay1 - ay0); if (inRing(a.ring, x, y) && dry(x, y) && off(x, -y, 2) && free(x, -y, 1.5)) tree(x, -y, a.k === 1 ? 0 : R() < .62 ? 0 : R() < .6 ? 1 : 2, (a.k === 1 ? .6 : .8) + R() * .55); if (++n % 80 === 0) yield; }
+    for (let i = 0; i < k; i++) { const x = ax0 + R() * (ax1 - ax0), y = ay0 + R() * (ay1 - ay0); if (inRing(a.ring, x, y) && dry(x, y) && !onWalk(x, -y, 1.5) && off(x, -y, 2) && free(x, -y, 1.5)) tree(x, -y, a.k === 1 ? 0 : R() < .62 ? 0 : R() < .6 ? 1 : 2, (a.k === 1 ? .6 : .8) + R() * .55); if (++n % 80 === 0) yield; }
+  }
+  const by = walks.along.get(cx + ',' + cz); if (by) { // beside the walks in the parks
+    for (const [x, z, a] of by.lamp) if (dry(x, -z) && off(x, z, .6) && free(x, z, .5)) { lamps.push([x, ground(x, z), z, a, .52]); pools.push([x + Math.sin(a) * 1.4, ground(x, z) + .16, z + Math.cos(a) * 1.4, 0, 6.5]); } yield;
+    for (const [x, z] of by.tree) if (R() < .72 && dry(x, -z) && off(x, z, 1.6) && free(x, z, 1.3)) tree(x, z, (x * 7 + z * 3 & 255) < 90 ? 1 : 0, .7 + R() * .3); yield;
   }
   for (const e of edgesNear(x0 + CH / 2, z0 + CH / 2, CH / 2)) {
     const c = city.cls[e], w = city.w[e], len = city.len[e]; if (c === 9 || c === 10) continue; const main = c <= 3, sp = main ? 32 : c === 4 ? 40 : 0, ph = (e * 37) % 20;

@@ -113,5 +113,5 @@ keep.sort(key=lambda o: (o["r"], -o["q"])); rows_ = [[K.index(o["k"]), o["r"], r
 open(f"{OUT}/pois.json", "w").write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows_) + "\n]")
 pl = [p for p in json.load(open(f"{OUT}/places.json")) if p["t"] != "landmark"] + [dict(t="landmark", x=l["x"], y=-l["z"], en=l["en"], ku=l["ku"], h=roof(l)) for l in land]
 open(f"{OUT}/places.json", "w").write("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False, separators=(",", ":")) for p in pl) + "\n]")
-man = json.load(open(f"{OUT}/manifest.json")); man["sizes"] = {f: os.path.getsize(f"{OUT}/{f}") for f in ("roads.csv", "names.json", "areas.csv", "places.json", "pois.json")}; json.dump(man, open(f"{OUT}/manifest.json", "w"), separators=(",", ":"))
+man = json.load(open(f"{OUT}/manifest.json")); man["sizes"] = {f: os.path.getsize(f"{OUT}/{f}") for f in ("roads.csv", "names.json", "areas.csv", "places.json", "pois.json", "paths.csv") if os.path.exists(f"{OUT}/{f}")}; json.dump(man, open(f"{OUT}/manifest.json", "w"), separators=(",", ":"))
 print(len(land), "landmarks,", len(rows_), "places", collections.Counter((K[r[0]], r[1]) for r in rows_).most_common()); print(man["sizes"])

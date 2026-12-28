@@ -26,14 +26,14 @@ async function text(url, onBytes) {
 export async function loadCity(progress) {
   const man = city.manifest = JSON.parse(await text('data/manifest.json'));
   city.box = man.box; city.tiles = new Set(man.tiles);
-  const files = ['roads.csv', 'names.json', 'areas.csv', 'places.json', 'pois.json'];
+  const files = ['roads.csv', 'names.json', 'areas.csv', 'places.json', 'pois.json', 'paths.csv'];
   const total = files.reduce((a, f) => a + man.sizes[f], 0); let got = 0;
-  const [roads, names, areas, places, pois] = await Promise.all(files.map(f => text('data/' + f, n => { got += n; progress(got / total); })));
+  const [roads, names, areas, places, pois, paths] = await Promise.all(files.map(f => text('data/' + f, n => { got += n; progress(got / total); })));
   city.names = JSON.parse(names); city.places = JSON.parse(places);
   for (const p of city.places) { p.z = -p.y; if (p.l) p.l = p.l.map(q => [q[0], -q[1]]); }
   city.landmarks = city.places.filter(p => p.t === 'landmark').map((p, i) => ({ ...p, i }));
   city.districts = city.places.filter(p => p.t === 'district'); city.pois = JSON.parse(pois).map(([k, r, x, z, h, en, ku]) => ({ k, r, x, z, h, en, ku }));
-  city.areasText = areas;
+  city.areasText = areas; city.pathsText = paths;
   makeMound(city.places.find(p => p.t === 'citadel'));
   await tick(); parseRoads(roads); await tick(); indexRoads(); markSignals(); reach();
 }
