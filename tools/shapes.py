@@ -49,6 +49,10 @@ def turned(g):
     return [r1(g.centroid.x), r1(g.centroid.y), round(t, 2), r1(l / 2), r1(m / 2)]
 ave = box(15, -4800, 262, -4540); kiosks = [g for g in near(ave) if ave.contains(g) and g.area < 75]; O['kio'] = [turned(g) for g in kiosks]; O['hide'] += [mid(g) for g in kiosks]
 O['race'] = ring(max((r[3] for r in rows if r[1] == 'track' and r[3].geom_type == 'Polygon' and r[3].centroid.distance(Point(8200, -9880)) < 300), key=lambda g: g.area), 1.5)
+# housing towns with a look of their own: name and border
+town = lambda name: ring(max((r[3] for r in rows if r[1] == 'residential' and name in r[2] and r[3].geom_type == 'Polygon'), key=lambda g: g.area), 1)
+O['zone'] = [['naz', town('Naz City')], ['leb', town('Lebanese Village')], ['zan', town('گوندی زانکۆ')], ['eng', ring(Polygon([(-3722, -530), (-2975, -225), (-3040, 120), (-3120, 104), (-3790, -186)]))],
+    ['ita', ring(Polygon([(-4150, 242), (-3474, 88), (-3232, 85), (-3300, 516), (-4150, 676)]))], ['drm', ring(Polygon([(-3108, -1912), (-2352, -1564), (-2492, -1236), (-3270, -1580)]))], ['lal', ring(box(1120, -11500, 1480, -10960))]]
 O['open'] = [mid(at(-11, -170))] # gates over a street: drawn by hand, and cars pass through
 O['b']['cas'] = ring(next(r[3] for r in rows if r[1] == 'theme_park' and 'Virtual Castle' in r[2]), .4)
 # a mall drawn as one outline often has its towers drawn on top: leave those out of the hidden list only when they are not ours

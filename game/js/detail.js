@@ -100,7 +100,7 @@ function* detailJob(ch, add) {
       if (room > 1.1) { if (r() < .5) plant(G, -1.9, .4, 1.2 + r() * .5); if (r() < .4) plant(G, 2.1, .4, 1 + r() * .6, r() < .3 ? CLOTH[7] : GREEN); if (r() < .09) spots.push([best.X + tx * (m + .9) + nx * .9, best.Z + tz * (m + .9) + nz * .9, face + r() - .5, (r() * 3) | 0]); }
       if (l > 6 && r() < .5) { const a = m > l / 2 ? 1.1 : l - 1.1; G.at(best.X + tx * a, g, best.Z + tz * a, face); pbox(G, 0, 2.3, .2, .42, .55, .19, C('#d4d3cd')); pbox(G, -.05, 2.39, .395, .22, .36, .01, DARK); }
     }
-    if ((k === 0 || k === 2 || k === 7) && H > 3 && b.x1 - b.x0 > 7 && b.z1 - b.z0 > 7) { // the roof is another room of the house
+    if ((k === 0 || k === 2 || k === 7) && !b.tile && H > 3 && b.x1 - b.x0 > 7 && b.z1 - b.z0 > 7) { // the roof is another room of the house
       const top = g + H - .7, N = (k === 7 ? 1 : 2) + ((r() * (lite ? 1.6 : 3.4)) | 0) + (((b.x1 - b.x0) * (b.z1 - b.z0) > 260) ? 2 : 0); for (let i = 0; i < N; i++) {
         let x, z, ok = false; for (let t = 0; t < 5 && !ok; t++) { x = b.x0 + 1.5 + r() * (b.x1 - b.x0 - 3); z = b.z0 + 1.5 + r() * (b.z1 - b.z0 - 3); ok = insideB(b, x - 1.3, z - 1.3, 0) && insideB(b, x + 1.3, z + 1.3, 0) && insideB(b, x + 1.3, z - 1.3, 0) && insideB(b, x - 1.3, z + 1.3, 0); } if (!ok) continue;
         const q = r(); G.at(x, top, z, q < .4 ? -.5 + r() * .3 : r() * 6.28); if (q < .4) dish(G, .55 + r() * .35); else if (q < .6) laundry(G, r, 1.6 + r() * .9); else if (q < .7) { for (const s of [-1, 1]) G.face([s * .75 - .68, .25, .6], [s * .75 + .68, .25, .6], [s * .75 + .68, 1.05, -.5], [s * .75 - .68, 1.05, -.5], C('#1c3558')); cyl(G, 0, 1.05, -.62, .24, .24, .5, WHITE, 6); }

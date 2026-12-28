@@ -53,7 +53,9 @@ export function initWorld(renderer) {
   M.mask = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilZPass: T.ReplaceStencilOp });
   M.wall = roadMat(false, true); M.wall.side = T.DoubleSide;
   scene.add(sun, sun.target, hemi); sun.castShadow = true; sun.shadow.mapSize.set(world.shadow, world.shadow); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35;
-  plane = new T.Mesh(new T.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), M.ground); plane.renderOrder = -10; plane.receiveShadow = true; plane.frustumCulled = false; scene.add(plane);
+  // in 150 m squares and pushed back a little: as two giant triangles its depth was rounded so badly that whole streets sank into it from some angles
+  M.ground.polygonOffset = true; M.ground.polygonOffsetFactor = 1; M.ground.polygonOffsetUnits = 4;
+  plane = new T.Mesh(new T.PlaneGeometry(6000, 6000, 40, 40).rotateX(-Math.PI / 2), M.ground); plane.renderOrder = -10; plane.receiveShadow = true; plane.frustumCulled = false; scene.add(plane);
   buildAreas(); buildMound(); buildSpecials(); initTrees();
 }
 
@@ -175,6 +177,20 @@ const HIDE = new Set(SHAPES.hide.map(p => Math.round(p[0]) + ',' + Math.round(p[
 // something solid that is drawn elsewhere: an outline cars cannot enter and nothing is planted in
 export function solid(R, h = 6) { const n = R.length, X = Float32Array.from(R, p => p[0]), Z = Float32Array.from(R, p => p[1]), b = { k: 5, h, n, X, Z, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), id: 90000 + (solid.n = (solid.n || 0) + 1), gone: 1 }, k = Math.floor((b.x0 + b.x1) / 2 / CH) + ',' + Math.floor((b.z0 + b.z1) / 2 / CH); let l = solids.get(k); if (!l) solids.set(k, l = []); l.push(b); return b; }
 const solids = new Map();
+const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
+// the housing towns keep to their own colours, some of them to tiled roofs, and their blocks to rows of balconies
+const TOWN = { eng: { c: ['#e9dfc8', '#dccba6', '#c98f6a', '#e4d4b4'], t: ['#7b4a3d', '#6e463b', '#855543'] }, ita: { c: ['#e7c88e', '#dfa772', '#efe0bd', '#d98f6c', '#e9d3a2'], t: ['#ab6e4e', '#9f6245', '#b67b58'] }, drm: { c: ['#efe9dc', '#e6dcc6', '#f3efe6', '#dccfb4'], t: ['#5c6268', '#7a4a38', '#6a6f58'], part: .5 }, zan: { c: ['#f1eadb', '#e8dcc2', '#e3e6e4'], t: ['#5f6f7a', '#6b5a50', '#4f6470'], part: .8 }, leb: { c: ['#efd9b8', '#e9c7a0', '#f1e6cf', '#e2b08a'], t: ['#955c49', '#8b5444'], flats: 1 }, naz: { c: ['#f1e7d4', '#e8b988', '#efe0c6'], flats: 1 }, lal: { c: ['#f0ede4', '#cdd9de', '#e9e2d0'], flats: 1 } };
+const TOWNS = SHAPES.zone.map(([n, R]) => { const X = R.map(p => p[0]), Z = R.map(p => p[1]), t = TOWN[n]; return { c: t.c.map(h => lin(h)), t: t.t && t.t.map(h => lin(h)), part: t.part || 1, flats: t.flats, R, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; });
+const townAt = (x, z) => TOWNS.find(t => { if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) return false; let s = false; for (let a = 0, b = t.R.length - 1; a < t.R.length; b = a++) { const p = t.R[a], q = t.R[b]; if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) s = !s; } return s; });
+// the four corners of a house for a tiled roof, first side the longest; nothing when it is far from square
+function corners({ X, Z, n }) { let li = 0, ll = 0, ar = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); ar += (X[i] - X[0]) * (Z[j] - Z[0]) - (X[j] - X[0]) * (Z[i] - Z[0]); if (l > ll) { ll = l; li = i; } } const j = (li + 1) % n, dx = (X[j] - X[li]) / ll, dz = (Z[j] - Z[li]) / ll; let a0 = 1e9, a1 = -1e9, d0 = 1e9, d1 = -1e9; for (let i = 0; i < n; i++) { const x = X[i] - X[li], z = Z[i] - Z[li], a = x * dx + z * dz, d = x * dz - z * dx; a0 = Math.min(a0, a); a1 = Math.max(a1, a); d0 = Math.min(d0, d); d1 = Math.max(d1, d); } return Math.abs(ar) / 2 > .7 * (a1 - a0) * (d1 - d0) ? { x: X[li], z: Z[li], dx, dz, a0, a1, d0, d1 } : null; }
+function tiled(G, q, y, c, brick) {
+  const e = .55, a0 = q.a0 - e, a1 = q.a1 + e, d0 = q.d0 - e, d1 = q.d1 + e, L = a1 - a0, W = d1 - d0, w = Math.min(L, W), h = Math.min(4, w * .3), am = (a0 + a1) / 2, dm = (d0 + d1) / 2, P = (a, d, t) => [q.x + q.dx * a + q.dz * d, y + t, q.z + q.dz * a - q.dx * d], Q = [P(a0, d0, 0), P(a1, d0, 0), P(a1, d1, 0), P(a0, d1, 0)], [S0, S1] = L >= W ? [P(a0 + w / 2, dm, h), P(a1 - w / 2, dm, h)] : [P(am, d0 + w / 2, h), P(am, d1 - w / 2, h)], sl = Math.hypot(w / 2, h);
+  const face = (V, len) => { const u = V[1].map((v, i) => v - V[0][i]), v = V[2].map((v, i) => v - V[1][i]), N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1, n = N.map(v => v / l), b = G.n, U = V.length === 4 ? [w / 2, 0, len, len - w / 2] : [len / 2, 0, len], T1 = V.length === 4 ? [sl, 0, 0, sl] : [sl, 0, 0]; V.forEach((p, i) => G.v({ p, n, c, aB: [U[i], T1[i], 15, .95], aH: [400] })); V.length === 4 ? G.quad(b, b + 1, b + 2, b + 3) : G.tri(b, b + 1, b + 2); };
+  if (L >= W) { face([S0, Q[0], Q[1], S1], L); face([S1, Q[1], Q[2]], W); face([S1, Q[2], Q[3], S0], L); face([S0, Q[3], Q[0]], W); } else { face([S0, Q[0], Q[1]], L); face([S0, Q[1], Q[2], S1], W); face([S1, Q[2], Q[3]], L); face([S1, Q[3], Q[0], S0], W); }
+  for (let i = 0; i < 4; i++) { const p = Q[i], r = Q[(i + 1) % 4], l = Math.hypot(r[0] - p[0], r[2] - p[2]) || 1, n = [-(r[2] - p[2]) / l, 0, (r[0] - p[0]) / l], b = G.n; for (const [g, t] of [[p, .02], [p, -.26], [r, -.26], [r, .02]]) G.v({ p: [g[0], g[1] + t, g[2]], n, c: WHITE, aB: [0, 0, 20, 0], aH: [-1] }); G.quad(b, b + 1, b + 2, b + 3); }
+  if (brick) { const [x, , z] = P(a0 + L * .28, dm, 0); box(G, x, y, z, .42, .42, h + .9, Math.atan2(q.dz, q.dx), [.36, .16, .1]); }
+}
 function parseTile(t, txt, ox, oy) {
   const rows = txt.split('\n');
   for (let r = 1; r < rows.length; r++) {
@@ -183,7 +199,7 @@ function parseTile(t, txt, ox, oy) {
     for (let k = 0; k < n; k++) { x += +q[2 * k]; y += +q[2 * k + 1]; const a = X[k] = ox + x / 10, b = Z[k] = -(oy + y / 10); x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); mx += a; mz += b; }
     let h = +rows[r].slice(i + 1, j) / 10; if (h > 30) h = 30 + (h - 30) * .5; // keep towers inside the camera's reach
     const lim = (v, a) => Math.min(a + 7, Math.max(a, v)), cx = lim(Math.floor(mx / n / CH), ox / CH), cz = lim(Math.floor(mz / n / CH), -oy / CH - 8), k = cx + ',' + cz; let l = t.cells.get(k); if (!l) t.cells.set(k, l = []);
-    const b = { k: +rows[r].slice(0, i), h, n, X, Z, x0, x1, z0, z1, id: r }; if (hidden((x0 + x1) / 2, (z0 + z1) / 2)) { b.gone = 1; if (SHAPES.open.some(p => Math.hypot(p[0] - (x0 + x1) / 2, p[1] - (z0 + z1) / 2) < 1.5)) b.k = 8; } l.push(b);
+    const b = { k: +rows[r].slice(0, i), h, n, X, Z, x0, x1, z0, z1, id: r }; if (hidden((x0 + x1) / 2, (z0 + z1) / 2)) { b.gone = 1; if (SHAPES.open.some(p => Math.hypot(p[0] - (x0 + x1) / 2, p[1] - (z0 + z1) / 2) < 1.5)) b.k = 8; } else { const w = townAt((x0 + x1) / 2, (z0 + z1) / 2); if (w) { b.town = w; if (w.flats && h > 12) b.k = 16; if (w.t && (b.k === 0 || b.k === 2 || b.k === 16) && (r * 37 % 100) / 100 < w.part) b.tile = corners(b); } } l.push(b);
   }
 }
 
@@ -194,7 +210,6 @@ const PAL = {
 };
 const col = {}; for (const k in PAL) col[k] = PAL[k].map(h => { const c = new T.Color('#' + h); return [c.r, c.g, c.b]; });
 const BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
-const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
 const TANK = [lin('#c9382e'), lin('#2f6fb0'), lin('#e9e6df'), lin('#e9e6df'), lin('#8d9296')], GOLD = lin('#c99a34'), TURQ = lin('#2f9aa0'), DOMEB = lin('#3f6fa8'), WHITE = lin('#efe9dc');
 function box(G, cx, y, cz, a, b, h, r, c, flag = -1) {
   const ca = Math.cos(r), sa = Math.sin(r), P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [cx + u * ca - v * sa, cz + u * sa + v * ca]);
@@ -213,17 +228,18 @@ function minaret(G, x, y, z, H, c, cap) { const r = 1.25; lathe(G, x, y, z, [[r 
 function* bldMesh(list) {
   const G = new Geo(BS); let cnt = 0;
   for (const b of list) {
-    const { X, Z, n } = b, R = rnd(b.id * 7 + ((b.x0 * 13) | 0)), sd = Math.floor(R() * 251) / 251, k = b.k, c = col[k][(sd * col[k].length) | 0], H = b.h, br = .9 + R() * .18, wc = [c[0] * br, c[1] * br, c[2] * br];
+    const { X, Z, n } = b, R = rnd(b.id * 7 + ((b.x0 * 13) | 0)), sd = Math.floor(R() * 251) / 251, k = b.k, pal = b.town ? b.town.c : col[k], c = pal[(sd * pal.length) | 0], H = b.h, hh = k === 16 ? H + 40 : H, br = .9 + R() * .18, wc = [c[0] * br, c[1] * br, c[2] * br];
     let g = 1e9; for (let i = 0; i < n; i++) g = Math.min(g, ground(X[i], Z[i])); b.y = g; if (b.gone) continue; const roof = k === 8 || k === 9 ? H : H - (k === 1 || k === 10 ? 1 : .7); let u = sd * 9;
     if (k === 8) { for (let i = 0; i < n; i++) box(G, X[i], g, Z[i], .15, .15, H, 0, [.6, .6, .6]); }
     else for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; const N = [-dz / l, 0, dx / l], v = G.n;
-      G.v({ p: [X[i], g + H, Z[i]], n: N, c: wc, aB: [u, H, k, sd], aH: [H] }); G.v({ p: [X[i], g - .3, Z[i]], n: N, c: wc, aB: [u, 0, k, sd], aH: [H] });
-      G.v({ p: [X[j], g - .3, Z[j]], n: N, c: wc, aB: [u + l, 0, k, sd], aH: [H] }); G.v({ p: [X[j], g + H, Z[j]], n: N, c: wc, aB: [u + l, H, k, sd], aH: [H] }); G.quad(v, v + 1, v + 2, v + 3); u += l;
+      const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; const N = [-dz / l, 0, dx / l], v = G.n, m = k === 16 ? Math.max(1, Math.round(l / 4.1)) * 4.1 : l; if (k === 16 && !i) u = 0;
+      G.v({ p: [X[i], g + H, Z[i]], n: N, c: wc, aB: [u, H, k, sd], aH: [hh] }); G.v({ p: [X[i], g - .3, Z[i]], n: N, c: wc, aB: [u, 0, k, sd], aH: [hh] });
+      G.v({ p: [X[j], g - .3, Z[j]], n: N, c: wc, aB: [u + m, 0, k, sd], aH: [hh] }); G.v({ p: [X[j], g + H, Z[j]], n: N, c: wc, aB: [u + m, H, k, sd], aH: [hh] }); G.quad(v, v + 1, v + 2, v + 3); u += m;
     }
     const rc = k === 7 ? [c[0] * .95, c[1] * .95, c[2] * .92] : k === 3 ? wc : [.43 + sd * .15, .39 + sd * .135, .33 + sd * .12], v0 = G.n, P = [];
     for (let i = 0; i < n; i++) { G.v({ p: [X[i], g + roof, Z[i]], n: UP, c: rc, aB: [0, 0, k, sd], aH: [-1] }); P.push(new T.Vector2(X[i], -Z[i])); }
     if (n === 4) G.quad(v0, v0 + 1, v0 + 2, v0 + 3); else for (const t of T.ShapeUtils.triangulateShape(P, [])) G.tri(v0 + t[0], v0 + t[1], v0 + t[2]);
+    if (b.tile) { tiled(G, b.tile, g + H - .12, b.town.t[(sd * 7919 | 0) % b.town.t.length], k !== 16 && sd < .5); if (++cnt % 60 === 0) yield; continue; }
     // things on the roof
     let li = 0, ll = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > ll) { ll = l; li = i; } }
     const j = (li + 1) % n, dx = (X[j] - X[li]) / ll, dz = (Z[j] - Z[li]) / ll, ix = dz, iz = -dx, an = Math.atan2(dz, dx), W = Math.min(b.x1 - b.x0, b.z1 - b.z0);
@@ -233,7 +249,7 @@ function* bldMesh(list) {
       if (k !== 7) { const nT = 1 + (R() * 2.2 | 0); for (let q = 0; q < nT; q++) { const [x, z] = on(ll - 1.5 - q * 1.7, 1.4 + R() * .5); const tc = TANK[(R() * TANK.length) | 0]; if (R() < .55) lathe(G, x, g + roof + .35, z, [[.62, 0], [.62, 1.15], [.5, 1.3], [.02, 1.32]], tc, 8); else box(G, x, g + roof + .35, z, .62, .55, 1.05, an, tc); } }
       if (R() < .45 && k !== 7) { const [x, z] = on(ll * .55, 1.6); box(G, x, g + roof, z, .55, .4, .7, an, [.78, .78, .76]); }
     }
-    if (k === 1 || k === 10 || k === 5 || (k === 2 && ll > 16)) { const m = k === 10 ? 9 : 4; for (let q = 0; q < m; q++) { const [x, z] = on(ll * (.2 + .6 * R()), W * (.2 + .45 * R())); box(G, x, g + roof, z, 1 + R() * 2.2, .8 + R() * 1.6, 1 + R() * 1.6, an, [.66, .66, .65]); } }
+    if (k === 1 || k === 10 || k === 5 || k === 16 || (k === 2 && ll > 16)) { const m = k === 10 ? 9 : 4; for (let q = 0; q < m; q++) { const [x, z] = on(ll * (.2 + .6 * R()), W * (.2 + .45 * R())); box(G, x, g + roof, z, 1 + R() * 2.2, .8 + R() * 1.6, 1 + R() * 1.6, an, [.66, .66, .65]); } }
     if (k === 1 && H > 34) { const [x, z] = on(ll * .5, W * .45); lathe(G, x, g + roof, z, [[.35, 0], [.12, 8]], [.7, .2, .18], 5); lathe(G, x, g + roof + 8, z, [[.4, 0], [.02, .6]], [1, .08, .05], 5, -2); }
     if (k === 4) {
       let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += X[i]; mz += Z[i]; } mx /= n; mz /= n; const r = Math.min(8, Math.max(2.2, W * .23)), dc = sd < .4 ? TURQ : sd < .7 ? GOLD : WHITE;
