@@ -1,7 +1,7 @@
 // Streams the city around the car: road ribbons, buildings, trees, lamps, landmarks, light.
 import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
-import { city, ground, near, edgesNear, nearest, degree, at, MOUND } from './city.js';
+import { city, text, ground, near, edgesNear, nearest, degree, at, MOUND } from './city.js';
 import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat } from './mats.js';
 import SHAPES from './shapes.js';
 
@@ -170,7 +170,7 @@ function tileFor(tx, ty) {
   const k = tx + '_' + ty; let t = tiles.get(k); if (t) { t.used = performance.now(); return t; }
   t = { ready: false, used: performance.now(), cells: new Map() }; tiles.set(k, t);
   if (!city.tiles.has(k)) { t.ready = true; return t; }
-  const get = n => fetch(`data/b/${k}.csv`).then(r => { if (!r.ok) throw r.status; return r.text(); }).catch(() => n ? new Promise(r => setTimeout(r, 1500)).then(() => get(n - 1)) : '');
+  const get = n => text(`data/b/${k}.csv`).catch(() => n ? new Promise(r => setTimeout(r, 1500)).then(() => get(n - 1)) : '');
   get(4).then(txt => { parseTile(t, txt, tx * TILE, ty * TILE); t.ready = true; });
   if (tiles.size > (world.quality < .8 ? 14 : 30)) { const old = [...tiles].filter(e => e[1].ready).sort((a, b) => a[1].used - b[1].used)[0]; if (old) tiles.delete(old[0]); }
   return t;

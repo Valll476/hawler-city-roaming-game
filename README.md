@@ -42,7 +42,7 @@ Then go to http://localhost:8123. Drive with W A S D or the arrow keys. A copy o
 | Folder | What it holds |
 | --- | --- |
 | `game/` | The game itself: plain JavaScript modules and three.js, no build step |
-| `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py` |
+| `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py`. Each is also there packed (`.gz`, a third of the size, made by `tools/pack.py`), which is what phones download |
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
 | `game/js/net.js`, `game/js/friends.js` | The three places, the line, and the other players' cars |
@@ -62,7 +62,7 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && mkdi
 ```
 
 ```bash
-.venv/bin/python tools/fetch.py && .venv/bin/python tools/build.py && .venv/bin/python tools/places.py && .venv/bin/python -W ignore tools/shapes.py && .venv/bin/python -W ignore tools/paths.py && .venv/bin/python -W ignore tools/bridges.py
+.venv/bin/python tools/fetch.py && .venv/bin/python tools/build.py && .venv/bin/python tools/places.py && .venv/bin/python -W ignore tools/shapes.py && .venv/bin/python -W ignore tools/paths.py && .venv/bin/python -W ignore tools/bridges.py && .venv/bin/python tools/pack.py
 ```
 
 Overture removes old releases after a while. If the download fails, put a newer release in `REL` at the top of `tools/fetch.py`.

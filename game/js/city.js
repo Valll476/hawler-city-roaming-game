@@ -10,17 +10,16 @@ export const city = {
   nE: 0, nN: 0
 };
 
-async function text(url, onBytes) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(url + ' ' + r.status);
-  if (!r.body || !onBytes) return r.text();
-  const rd = r.body.getReader(), dec = new TextDecoder(); let out = '';
-  for (;;) {
-    const { done, value } = await rd.read();
-    if (done) break;
-    onBytes(value.length); out += dec.decode(value, { stream: true });
-  }
-  return out + dec.decode();
+// On the web every map file is also there packed (tools/pack.py), a third of the size, for phones on mobile data. A browser that cannot unpack takes the plain file.
+let packs = !window.claude && 'DecompressionStream' in window;
+async function read(url, size, onBytes) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) return r.text();
+  const rd = r.body.getReader(), parts = [], k = size / (+r.headers.get('content-length') || size); for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); onBytes?.(value.length * k); }
+  let b = new Blob(parts); const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()); if (h[0] === 31 && h[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return b.text();
+}
+export async function text(url, size = 1, onBytes) {
+  if (packs) { let n = 0; try { return await read(url + '.gz', size, onBytes && (v => { n += v; onBytes(v); })); } catch (e) { onBytes?.(-n); if (/ 404$/.test(e.message)) packs = false; } }
+  return read(url, size, onBytes);
 }
 
 export async function loadCity(progress) {
@@ -28,7 +27,7 @@ export async function loadCity(progress) {
   city.box = man.box; city.tiles = new Set(man.tiles);
   const files = ['roads.csv', 'names.json', 'areas.csv', 'places.json', 'pois.json', 'paths.csv'];
   const total = files.reduce((a, f) => a + man.sizes[f], 0); let got = 0;
-  const [roads, names, areas, places, pois, paths] = await Promise.all(files.map(f => text('data/' + f, n => { got += n; progress(got / total); })));
+  const [roads, names, areas, places, pois, paths] = await Promise.all(files.map(f => text('data/' + f, man.sizes[f], n => { got += n; progress(Math.min(1, got / total)); })));
   city.names = JSON.parse(names); city.places = JSON.parse(places);
   for (const p of city.places) { p.z = -p.y; if (p.l) p.l = p.l.map(q => [q[0], -q[1]]); }
   city.landmarks = city.places.filter(p => p.t === 'landmark').map((p, i) => ({ ...p, i }));

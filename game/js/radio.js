@@ -12,14 +12,17 @@ export const STATIONS = [
   { id: 'pop', en: 'Hawler pop', ku: 'پۆپی هەولێر', t: [['pop', 'Bazaar lights', 'ڕووناکی بازاڕ'], ['ring', 'Ring road at midnight', 'نیوەشەو']] },
   { id: 'mine', en: 'My songs', ku: 'گۆرانییەکانم', t: [] }];
 export const radio = { on: true, vol: .7, key: STATIONS[0].t[0][0], live: false, change: () => { }, fail: () => { } };
-const el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); let gain = null, token = 0, bad = 0, way = 1, loaded = '', open = false; const cache = new Map(), trim = new Map();
+const el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); let gain = null, token = 0, bad = 0, way = 1, loaded = '', open = false; const cache = new Map(), busy = new Map(), trim = new Map();
 const SILENT = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA';
 
 export const songs = () => STATIONS.flatMap(s => s.t.map(t => ({ st: s, id: t[0], en: t[1], ku: t[2], blob: t[3], src: t[4] })));
 export const now = () => { const a = songs(); return a.find(s => s.id === radio.key) || a[0]; };
 const wants = () => radio.on && audio.on && radio.live && !document.hidden;
-async function url(s) {
-  if (cache.has(s.id)) return cache.get(s.id); let b = s.blob; if (!b) { const r = await fetch(s.src || `radio/${s.id}.mp3`); if (!r.ok) throw new Error(r.status); b = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }); if (s.src) await even(s.id, b).catch(() => { }); }
+async function url(s) { // a song that is already on its way is not fetched twice
+  if (cache.has(s.id)) return cache.get(s.id); if (!busy.has(s.id)) busy.set(s.id, bring(s).finally(() => busy.delete(s.id))); return busy.get(s.id);
+}
+async function bring(s) {
+  let b = s.blob; if (!b) { const r = await fetch(s.src || `radio/${s.id}.mp3`); if (!r.ok) throw new Error(r.status); b = new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' }); if (s.src) await even(s.id, b).catch(() => { }); }
   const u = URL.createObjectURL(b); cache.set(s.id, u); if (cache.size > 3) { const k = [...cache.keys()].find(k => k !== s.id && k !== loaded); if (k) { URL.revokeObjectURL(cache.get(k)); cache.delete(k); } } return u;
 }
 async function even(id, b) { // old recordings are softer or louder than ours: measure them once and set them to the same strength
