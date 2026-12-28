@@ -17,7 +17,7 @@ function plate(k, P, v, c, o = -1) { const b = k.n; for (const p of P) { const w
 function sheet(k, f, n, m, c, o) {
   const K = o && o.k !== undefined, b = k.n, e = 1e-3; let flip = null; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
     const s = i / n, t = j / m, p = f(s, t), a = f(Math.min(1, s + e), t), a0 = f(Math.max(0, s - e), t), d = f(s, Math.min(1, t + e)), d0 = f(s, Math.max(0, t - e)), ax = a[0] - a0[0], ay = a[1] - a0[1], az = a[2] - a0[2], bx = d[0] - d0[0], by = d[1] - d0[1], bz = d[2] - d0[2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; flip ??= ny < 0; const l = (Math.hypot(nx, ny, nz) || 1) * (flip ? -1 : 1); nx /= l; ny /= l; nz /= l;
-    const w = k.W(p[0], p[1], p[2]), q = K ? o.uv(p) : [0, 0]; k.put(w[0], w[1], w[2], nx * k.co - nz * k.si, ny, nx * k.si + nz * k.co, c, q[0], q[1], K ? o.k : 20, K ? o.s || 0 : 0, K ? o.H : typeof o === 'number' ? o : -1); if (i && j) { const x = b + i * (m + 1) + j, y = x - m - 1; if (flip) k.quad(y - 1, y, x, x - 1); else k.quad(y - 1, x - 1, x, y); }
+    const w = k.W(p[0], p[1], p[2]), q = K ? o.uv ? o.uv(p) : [p[0], p[2]] : [0, 0]; k.put(w[0], w[1], w[2], nx * k.co - nz * k.si, ny, nx * k.si + nz * k.co, c, q[0], q[1], K ? o.k : 20, K ? o.s || 0 : 0, K ? o.H : typeof o === 'number' ? o : -1); if (i && j) { const x = b + i * (m + 1) + j, y = x - m - 1; if (flip) k.quad(y - 1, y, x, x - 1); else k.quad(y - 1, x - 1, x, y); }
   }
 }
 // a wall from p to q whose top follows top(t), t from 0 to 1

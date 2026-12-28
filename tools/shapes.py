@@ -40,6 +40,7 @@ for k, (x, z, *big) in dict(
     eq1=(8465, -10169), eq2=(8479, -10101), eq3=(8495, -10085), eq4=(8512, -10115), eq5=(8583, -10171), eq6=(8563, -10136), eq7=(8475, -10048), eq8=(8438, -9985), fa1=(-2223, 445), fa2=(-2204, 438), fa3=(-2186, 431), fa4=(-2166, 424), fa5=(-2141, 427), fa6=(-2118, 419),
     ea1=(68, -4679), ea2=(77, -4570), ea3=(211, -4775), ea4=(149, -4673), ea5=(150, -4581), ea6=(216, -4658), ea7=(207, -4704), ea8=(194, -4570), ea9=(220, -4574), eaa=(223, -4609), eab=(198, -4633)).items():
     g = at(x, z, *big); O['b'][k] = ring(g); O['hide'].append(mid(g))
+O['hide'].append(mid(at(-1396, -4831))) # the bell tower of Mar Elia
 O['open'] = [mid(at(-11, -170))] # gates over a street: drawn by hand, and cars pass through
 O['b']['cas'] = ring(next(r[3] for r in rows if r[1] == 'theme_park' and 'Virtual Castle' in r[2]), .4)
 # a mall drawn as one outline often has its towers drawn on top: leave those out of the hidden list only when they are not ours

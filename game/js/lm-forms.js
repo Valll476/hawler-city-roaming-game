@@ -46,6 +46,17 @@ export function* vault(k, P, w, y, h, o = {}) {
   return S;
 }
 
+// floors of glass between bands of stone or metal: f floor height, out how far the bands stand out, t how tall they are
+export function banded(k, R, H, o = {}) {
+  const f = o.f || 3.6, c = o.c || WHITE, y0 = o.y || 0; k.ring(R, y0, H, o.g || C('#7899a8'), { k: GLASS, s: o.s ?? .3, H: 400 }); k.lid(R, H - .5, o.rf || C('#c4c0b6')); for (let y = y0 + (o.y1 ?? f); y < H - 1; y += f) k.slabs(R, y - .55, y - .55, 1, o.out ?? .3, o.t ?? 1.25, c, FLOOD); k.slabs(R, H - .9, H - .9, 1, (o.out ?? .3) + .15, 1.5, o.tc || c, FLOOD); k.slabs(R, H + .6, H + .6, 1, -.3, .02, c); k.slabs(R, y0, y0, 1, .18, .7, o.bc || mul(c, .75), FLOOD);
+  if (o.gap) k.ribs(R, o.gap, y0, H + (o.up ?? .6), o.a ?? .22, o.b ?? .5, o.rc || c, FLOOD); if (o.n) machines(k, R, H - .5, o.n, o.seed || 1); return R;
+}
+// a tiled roof with four slopes over a rectangle, e = how far it hangs over
+export function hip(k, l, r, b, f, y, h, c, e = .8) { l -= e; r += e; b -= e; f += e; const w = r - l, d = f - b, m = Math.min(w, d) / 2 * .98, A = w > d ? [l + m, (b + f) / 2] : [(l + r) / 2, b + m], D = w > d ? [r - m, (b + f) / 2] : [(l + r) / 2, f - m], P = p => [p[0], y + h, p[1]], q = [[l, y, f], [r, y, f], [r, y, b], [l, y, b]]; if (w > d) { k.face([P(A), q[0], q[1], P(D)], c); k.face([P(D), q[1], q[2]], c); k.face([P(D), q[2], q[3], P(A)], c); k.face([P(A), q[3], q[0]], c); } else { k.face([P(D), q[0], q[1]], c); k.face([P(D), q[1], q[2], P(A)], c); k.face([P(A), q[2], q[3]], c); k.face([P(A), q[3], q[0], P(D)], c); } for (const [a, g] of [[A, w > d ? q[0] : q[2]], [A, q[3]], [D, w > d ? q[1] : q[0]], [D, w > d ? q[2] : q[1]], [A, D]]) k.bar(P(a), g.length === 2 ? P(g) : g, .13, mul(c, .72)); k.ring([[l, f], [r, f], [r, b], [l, b]], y - .28, y + .02, WHITE); }
+// saw teeth of glass and metal over a workshop: teeth run across u, light from the back
+export function sawtooth(k, l, r, b, f, y, n, h = 2.6, c = C('#b9c0c4')) { const d = (f - b) / n; for (let i = 0; i < n; i++) { const v = b + i * d; k.face([[l, y + h, v], [l, y, v + d], [r, y, v + d], [r, y + h, v]], c, { k: 15, s: .95, H: 400, uv: [[0, 0], [0, d], [r - l, d], [r - l, 0]] }); k.face([[r, y + h, v], [r, y, v], [l, y, v], [l, y + h, v]], C('#86a3ae'), { k: GLASS, s: .1, H: 400 }); k.face([[r, y + h, v], [r, y, v + d], [r, y, v]], WHITE); k.face([[l, y + h, v], [l, y, v], [l, y, v + d]], WHITE); } }
+// a front garden: left, right, back and front edges, a paved way w to each side of m
+export function forecourt(k, l, r, b, f, o = {}) { const m = o.m ?? (l + r) / 2, w = o.w ?? 4, g = o.gap || 6.5; k.lid([[m - w, f], [m + w, f], [m + w, b], [m - w, b]], .07, o.c || PAVE); for (const [p, q] of [[l, m - w], [m + w, r]]) { if (q - p < 3) continue; const L = [[p, f - .6], [q, f - .6], [q, b + .6], [p, b + .6]]; lawn(k, L, .13); hedge(k, [L[0], L[1]], .6, .28); const n = Math.max(1, Math.round((q - p) / g)); for (let i = 0; i < n; i++) (i % 2 ? cypress : tree)(k, p + (q - p) * (i + .5) / n, (b + f) / 2 + (i % 2 ? -1 : 1) * (f - b) * .15, (o.h || 5) + (i % 3) * .5); } for (const e of [-1, 1]) lamp(k, m + e * (w - .4), f - .8, 3.4); }
 // a row of little posts under a rail round a roof
 export function balustrade(k, R, y, c = WHITE, h = .95, gap = 1.3, d = -.25) { for (const e of sides(R)) { if (e.l < 1.5) continue; const n = Math.max(1, Math.round(e.l / gap)); for (let i = 0; i <= n; i++) { const [u, v] = e.at(i / n, d); k.box(u, y, v, .13, .13, h - .15, c, e.a, FLOOD); } const [u, v] = e.at(.5, d); k.box(u, y + h - .17, v, e.l / 2, .2, .17, c, e.a, FLOOD); } }
 // a frame standing on the side of an outline nearest to a spot, t along it and d in front of it, turned to face outwards
@@ -95,8 +106,8 @@ export const crescent = (k, u, y, v, r, c = C('#d3202a')) => { const n = 14, P =
 
 // ---------------------------------------------------------------- people standing about: x, z, which way, colour
 let manG; const COAT = ['#23303c', '#6d2a1f', '#8a7a5c', '#f0efe9', '#2c4a72', '#4c6b3a', '#c7b48f', '#8c1d2f', '#3a3c40', '#5b6b78'];
-export function folk(s, L, y = 0) {
+export function folk(s, L, y = 0, sc = 1) {
   manG ||= propGeo(G => { const P = [.16, .17, .2], K = [.62, .43, .32]; for (const e of [-1, 1]) { pbox(G, e * .1, 0, 0, .075, .82, .1, P); pbox(G, e * .27, .78, 0, .055, .6, .07, [.92, .92, .92], 1); } pbox(G, 0, .8, 0, .21, .64, .13, [1, 1, 1], 1); pbox(G, 0, 1.46, 0, .1, .24, .11, K); pbox(G, 0, 1.62, -.02, .115, .12, .125, [.06, .05, .045]); });
-  const m = inst(manG, mats.propLit, L.map(([x, z, a = 0, c], i) => [x, y, z, a, .94 + (i * 7 % 5) * .03, c || COAT[(i * 5 + 3) % 10]]), 1); m.castShadow = true; m.userData.keep = true; return s.add(m);
+  const m = inst(manG, mats.propLit, L.map(([x, z, a = 0, c], i) => [x, y, z, a, (.94 + (i * 7 % 5) * .03) * sc, c || COAT[(i * 5 + 3) % 10]]), 1); m.castShadow = true; m.userData.keep = true; return s.add(m);
 }
 export const mingle = (k, n, u0, u1, v0, v1, seed = 1) => { const r = rnd(seed); return Array.from({ length: n }, () => [...put(k, u0 + r() * (u1 - u0), v0 + r() * (v1 - v0)), r() * TAU]); };
