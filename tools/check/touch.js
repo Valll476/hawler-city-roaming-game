@@ -1,0 +1,20 @@
+// real fingers on the glass: starts the game, drags the thumb, turns, reverses, taps the radio
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // normal autoplay rules, as on a phone
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => console.log('PAGEERROR', e.stack.slice(0, 500))); p.on('console', m => m.type() === 'error' && console.log('[e]', m.text().slice(0, 300)));
+  await p.addInitScript(() => { const A = window.Audio; window.Audio = function (...a) { const e = new A(...a); window.__el = e; return e; }; });
+  await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => document.body.dataset.mode === 'title', null, { timeout: 60000 });
+  await p.evaluate(() => { __game.S.dry = true; __game.set('traffic', 'off', true); }); const el = () => p.evaluate(() => ({ t: +__el.currentTime.toFixed(1), paused: __el.paused, dur: __el.duration | 0, err: __el.error?.message, on: document.body.dataset.radio, name: document.getElementById('rEn').textContent }));
+  console.log('title   ', JSON.stringify(await el())); await p.tap('#go'); await p.waitForTimeout(2500); console.log('driving ', JSON.stringify(await el()));
+  const cd = await c.newCDPSession(p), T = (t, x, y) => cd.send('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x, y, id: 1 }] }), st = l => p.evaluate(l => { const q = __game.player; return l + ' speed ' + (q.vf * 3.6 | 0) + ' km/h, heading ' + (q.h * 57.3 | 0) + ', scroll ' + scrollY + ', ring ' + document.getElementById('stick').className; }, l).then(console.log);
+  await p.evaluate(() => { __game.jump?.name; const G = __game; G.toRoad(-1500, 3200, true); }); await p.waitForTimeout(1500); await st('still   ');
+  await T('touchStart', 200, 640); await T('touchMove', 200, 570); await p.waitForTimeout(1600); await st('push up '); await T('touchMove', 262, 640); await p.waitForTimeout(700); await st('right   '); await T('touchMove', 200, 570); await p.waitForTimeout(500);
+  await T('touchMove', 200, 720); await p.waitForTimeout(3200); await st('pull back'); await T('touchEnd'); await p.waitForTimeout(1800); await st('let go  ');
+  await p.tap('#bRadio'); await p.waitForTimeout(400); console.log('radio tap', JSON.stringify(await el())); await p.tap('#bRadio'); await p.waitForTimeout(900); console.log('again    ', JSON.stringify(await el()));
+  await p.evaluate(() => document.getElementById('radio').classList.add('show')); await p.waitForTimeout(400); await p.tap('#radio [data-act=next]'); await p.waitForTimeout(1500); console.log('next     ', JSON.stringify(await el()));
+  await p.evaluate(() => { __el.currentTime = __el.duration - .4; }); await p.waitForTimeout(2500); console.log('song ends', JSON.stringify(await el()));
+  await p.tap('#tools [data-act=menu]'); await p.waitForTimeout(600); await p.tap('[data-opt=station][data-val=tembur]'); await p.waitForTimeout(1500); console.log('station  ', JSON.stringify(await el()), await p.evaluate(() => [...document.querySelectorAll('[data-opt=station][aria-pressed=true],[data-opt=radio][aria-pressed=true]')].map(b => b.innerText.replace(/\n/g, ' '))));
+  await p.setInputFiles('#files', { name: 'My wedding song.mp3', mimeType: 'audio/mpeg', buffer: require('fs').readFileSync(__dirname + '/../../game/radio/sepe.mp3') }); await p.waitForTimeout(1500); console.log('own song ', JSON.stringify(await el()));
+  await p.tap('[data-opt=radio][data-val=off]'); await p.waitForTimeout(400); console.log('menu off ', JSON.stringify(await el())); await p.reload(); await p.waitForFunction(() => document.body.dataset.mode === 'title', null, { timeout: 60000 }); await p.tap('#go'); await p.waitForTimeout(900); console.log('reopened ', JSON.stringify(await el()), await p.evaluate(() => document.getElementById('mineN').textContent)); await b.close();
+})();

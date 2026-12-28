@@ -1,0 +1,12 @@
+// stand-in for the live room, for tests: pages of one browser talk over a BroadcastChannel with delay, jitter and loss
+(() => {
+  const me = Math.random().toString(36).slice(2, 14), ch = new BroadcastChannel('room-mock'), P = new Map(), L = new Set(), C = new Set(), Q = window.__net = { min: 50, jit: 90, loss: .03, up: true, sent: 0 }; let mine = {}, dirty = false, snap = Object.freeze([]), user = window.__user || me;
+  const mk = (peer, pres, by) => Object.freeze({ peer, by: null, isMe: by === user, sameTab: peer === me, kind: 'viewer', guest: false, presence: Object.freeze(structuredClone(pres)), updatedAt: Date.now() });
+  const redo = () => { snap = Object.freeze([...P.values()]); for (const f of L) f({ peers: snap, joined: [], left: [], updated: [] }); };
+  P.set(me, mk(me, {}, user)); const order = new Map(), gone = new Set(); let seq = 0; const post = m => { if (Q.up) ch.postMessage({ ...m, from: me, user, seq: ++seq }); };
+  ch.onmessage = e => { const m = e.data; if (m.t === 'p' && Math.random() < Q.loss) return; setTimeout(() => { if (!Q.up) return; if (gone.has(m.from)) return; if (m.t === 'bye') { gone.add(m.from); P.delete(m.from); return redo(); } if (m.t === 'hi') post({ t: 'p', v: mine }); if (m.t === 'p') { if (m.seq < (order.get(m.from) || 0)) return; order.set(m.from, m.seq); P.set(m.from, mk(m.from, m.v, m.user)); redo(); } }, Q.min + Math.random() * Q.jit); };
+  setInterval(() => { if (dirty) { dirty = false; Q.sent++; post({ t: 'p', v: mine }); } }, 33); setInterval(() => post({ t: 'p', v: mine }), 5000); addEventListener('pagehide', () => post({ t: 'bye' }));
+  const room = Object.freeze({ peers: () => snap, connected: () => Q.up, onPeers(f) { L.add(f); setTimeout(() => f({ peers: snap, joined: snap, left: [], updated: [] })); return () => L.delete(f); }, onConnection(f) { C.add(f); setTimeout(() => f(Q.up)); return () => C.delete(f); }, async emit() { throw { code: 'not_permitted' }; }, on: () => () => { },
+    async presence(p) { const n = { ...mine }; for (const k in p) p[k] === null ? delete n[k] : n[k] = structuredClone(p[k]); if (JSON.stringify(n).length > 4096) throw { code: 'invalid_argument' }; mine = n; P.set(me, mk(me, mine, user)); snap = Object.freeze([...P.values()]); dirty = true; } });
+  window.__netUp = v => { Q.up = v; C.forEach(f => f(v)); }; window.claude = { use: async n => { await new Promise(r => setTimeout(r, 150)); if (n !== 'room') return null; post({ t: 'hi' }); return room; } };
+})();

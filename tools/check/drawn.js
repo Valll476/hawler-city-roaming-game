@@ -1,0 +1,6 @@
+// triangles and draw calls in one real frame while driving: node drawn.js port
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const port = process.argv[2], b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await p.goto(`http://localhost:${port}/index.html`); await p.waitForFunction(() => document.body.dataset.mode === 'title', null, { timeout: 60000 }); const pre = fs.readFileSync(__dirname + '/../pre.js', 'utf8');
+  for (const [n, lon, lat] of [['centre', 44.0092, 36.1878], ['mosque', 44.0190, 36.2005], ['empire', 43.9705, 36.1990], ['ankawa', 43.9923, 36.2270]]) console.log(port, n, await p.evaluate(async ([js, a]) => { window.__game.S.dry = true; return await (new (Object.getPrototypeOf(async function () { }).constructor)('G', 'a', js))(__game, a); }, [pre + `; G.S.dry=true; G.set('traffic','busy',true); await go(a[0],a[1],'day'); G.S.dry=false; const i=G.renderer().info; i.autoReset=false; i.reset(); G.tick(1/60); const r=JSON.stringify({calls:i.render.calls,ktri:Math.round(i.render.triangles/1e3)}); i.autoReset=true; G.S.dry=true; return r;`, [lon, lat]])); await b.close();
+})();
