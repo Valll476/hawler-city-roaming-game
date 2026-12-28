@@ -12,29 +12,30 @@ export const city = {
 
 // On the web every map file is also there packed (tools/pack.py), a third of the size, for phones on mobile data. A browser that cannot unpack takes the plain file.
 let packs = !window.claude && 'DecompressionStream' in window;
-async function read(url, size, onBytes) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) return r.text();
+async function read(url, size, onBytes, raw) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) return raw ? r.arrayBuffer() : r.text();
   const rd = r.body.getReader(), parts = [], k = size / (+r.headers.get('content-length') || size); for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); onBytes?.(value.length * k); }
-  let b = new Blob(parts); const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()); if (h[0] === 31 && h[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return b.text();
+  let b = new Blob(parts); const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()); if (h[0] === 31 && h[1] === 139) b = await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); return raw ? b.arrayBuffer() : b.text();
 }
-export async function text(url, size = 1, onBytes) {
-  if (packs) { let n = 0; try { return await read(url + '.gz', size, onBytes && (v => { n += v; onBytes(v); })); } catch (e) { onBytes?.(-n); if (/ 404$/.test(e.message)) packs = false; } }
-  return read(url, size, onBytes);
+export async function text(url, size = 1, onBytes, raw) {
+  if (packs) { let n = 0; try { return await read(url + '.gz', size, onBytes && (v => { n += v; onBytes(v); }), raw); } catch (e) { onBytes?.(-n); if (/ 404$/.test(e.message)) packs = false; } }
+  return read(url, size, onBytes, raw);
 }
+export const land = { h: null }; // the height of the land outside the city, once wild.js has it
 
 export async function loadCity(progress) {
   const man = city.manifest = JSON.parse(await text('data/manifest.json'));
   city.box = man.box; city.tiles = new Set(man.tiles);
   const files = ['roads.csv', 'names.json', 'areas.csv', 'places.json', 'pois.json', 'paths.csv'];
   const total = files.reduce((a, f) => a + man.sizes[f], 0); let got = 0;
-  const [roads, names, areas, places, pois, paths] = await Promise.all(files.map(f => text('data/' + f, man.sizes[f], n => { got += n; progress(Math.min(1, got / total)); })));
-  city.names = JSON.parse(names); city.places = JSON.parse(places);
+  const [roads, names, areas, places, pois, paths, info, more] = await Promise.all([...files.map(f => text('data/' + f, man.sizes[f], n => { got += n; progress(Math.min(1, got / total)); })), text('data/safin/info.json'), text('data/safin/roads.csv')]);
+  city.safin = JSON.parse(info); city.names = JSON.parse(names); city.places = [...JSON.parse(places), ...city.safin.places];
   for (const p of city.places) { p.z = -p.y; if (p.l) p.l = p.l.map(q => [q[0], -q[1]]); }
   city.landmarks = city.places.filter(p => p.t === 'landmark').map((p, i) => ({ ...p, i }));
   city.districts = city.places.filter(p => p.t === 'district'); city.pois = JSON.parse(pois).map(([k, r, x, z, h, en, ku]) => ({ k, r, x, z, h, en, ku }));
   city.areasText = areas; city.pathsText = paths;
   makeMound(city.places.find(p => p.t === 'citadel'));
-  await tick(); parseRoads(roads); await tick(); indexRoads(); markSignals(); reach();
+  await tick(); parseRoads(roads, more, city.names.length); city.names.push(...city.safin.names); await tick(); indexRoads(); markSignals(); reach();
 }
 const tick = () => new Promise(r => setTimeout(r));
 function reach() { // how close you must drive to have found a landmark: closer where they stand side by side, but always possible from a street
@@ -58,23 +59,32 @@ function makeMound(c) {
 }
 export function ground(x, z) {
   const u = (x - MO) / MG, v = (z - MO) / MG;
-  if (!(u >= 0 && v >= 0 && u < MN && v < MN)) return 0;
+  if (!(u >= 0 && v >= 0 && u < MN && v < MN)) return land.h && outside(x, z) > 0 ? land.h(x, z) : 0;
   const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * (MN + 1) + i;
   return (mg[k] * (1 - a) + mg[k + 1] * a) * (1 - b) + (mg[k + MN + 1] * (1 - a) + mg[k + MN + 2] * a) * b;
 }
+// how far beyond the edge of the city itself, in metres
+export const fromTop = (x, z) => { const p = city.safin?.plate; return p ? Math.hypot(x - p[0], z + p[1]) - p[3] : 1e9; }; // metres outside the round place on top of Safin
+export const outside = (x, z) => { const B = city.box; return Math.hypot(Math.max(0, B[0] - x, x - B[2]), Math.max(0, B[1] + z, -z - B[3])); };
 export const MOUND = { MG, MN, MO, grid: () => mg };
 
 // ---------------------------------------------------------------- roads
-function parseRoads(txt) {
-  const L = txt.split('\n'), n = L.length - 1, c = city;
+function bends(txt) { // the road into the hills comes with a point every 9 m; in the bends more are put in between, along a smooth curve
+  const R = txt.split('\n').filter(Boolean).map(l => { const f = l.split(','), [g, h] = f[7].split('|'), q = g.split(' '), hs = h.split(' '); let x = 0, y = 0, z = 0; return { f, p: hs.map((t, i) => { const c = t[t.length - 1]; return [(x += +q[2 * i]) / 10, (y += +q[2 * i + 1]) / 10, (z += parseFloat(t)) / 10, c > 'a' ? c : '']; }) }; });
+  const cr = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))), turn = (a, b, c) => { const u = Math.atan2(b[1] - a[1], b[0] - a[0]), v = Math.atan2(c[1] - b[1], c[0] - b[0]); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); }, back = (a, b) => [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]];
+  return R.map(({ f, p }, i) => { const n = p.length, A = R[i - 1], B = R[i + 1], P = [A && A.f[5] === f[4] ? A.p[A.p.length - 2] : back(p[0], p[1]), ...p, B && B.f[4] === f[5] ? B.p[1] : back(p[n - 1], p[n - 2])], o = [p[0]]; for (let j = 1; j < n; j++) { const [a, b, c, d] = [P[j - 1], P[j], P[j + 1], P[j + 2]], m = Math.min(4, Math.ceil(Math.max(turn(a, b, c), turn(b, c, d)) / .07)); for (let k = 1; k < m; k++) o.push([...[0, 1, 2].map(q => cr(a[q], b[q], c[q], d[q], k / m)), b[3] === c[3] ? b[3] : '']); o.push(c); } return { f, p: o }; });
+}
+function parseRoads(txt, more, n0) { // the city's streets, then the road to Shaqlawa and up Safin: those from number c.nC on have heights of their own
+  const L = txt.split('\n'), c = city, C = c.nC = L.length - 1, W = bends(more); const n = C + W.length;
   c.nE = n; c.cls = new Uint8Array(n); c.one = new Uint8Array(n); c.w = new Float32Array(n); c.name = new Int32Array(n);
   c.a = new Int32Array(n); c.b = new Int32Array(n); c.lev = new Int8Array(n); c.len = new Float32Array(n); c.st = new Int32Array(n + 1); c.hot = new Uint8Array(n);
-  let cap = 420000; let X = new Float32Array(cap), Z = new Float32Array(cap), H = new Float32Array(cap), S = new Float32Array(cap), O = new Uint8Array(cap), k = 0, nn = 0;
+  let cap = 420000; let X = new Float32Array(cap), Z = new Float32Array(cap), H = new Float32Array(cap), S = new Float32Array(cap), O = new Uint8Array(cap), TN = new Uint8Array(cap), RL = new Uint8Array(cap), k = 0, nn = 0; // TN: in a tunnel; RL: rails on the left 1, on the right 2
   for (let e = 0; e < n; e++) {
-    const f = L[e + 1].split(','); c.cls[e] = f[0]; c.one[e] = f[1]; c.w[e] = f[2] / 10; c.name[e] = f[3]; c.a[e] = f[4]; c.b[e] = f[5]; c.lev[e] = f[6];
-    nn = Math.max(nn, c.a[e], c.b[e]);
+    const wild = e >= C, w = wild && W[e - C], f = wild ? w.f : L[e + 1].split(','); c.cls[e] = f[0]; c.one[e] = f[1]; c.w[e] = f[2] / 10; c.name[e] = f[3]; c.a[e] = f[4]; c.b[e] = f[5]; c.lev[e] = f[6];
+    nn = Math.max(nn, c.a[e], c.b[e]); if (wild && c.name[e] >= 0) c.name[e] += n0;
+    if (wild) { c.st[e] = k; c.hot[e] = 1; if (k + w.p.length > cap) throw new Error('too many points'); let s = 0, l = null; for (const p of w.p) { if (l) s += Math.hypot(p[0] - l[0], p[1] - l[1]); X[k] = p[0]; Z[k] = -p[1]; H[k] = p[2]; S[k] = s; O[k] = p[3] === 'o' ? 1 : 0; TN[k] = p[3] === 't' ? 1 : 0; RL[k++] = p[3] === 'l' ? 1 : p[3] === 'r' ? 2 : p[3] === 'b' ? 3 : 0; l = p; } c.len[e] = s; continue; }
     const [g, h] = f[7].split('|'), q = g.split(' '), hs = h ? h.split(' ') : null; c.st[e] = k; c.hot[e] = hs ? 1 : 0;
-    if (k + q.length > cap) { cap *= 2; const gr = (A, T) => { const B = new T(cap); B.set(A); return B; }; X = gr(X, Float32Array); Z = gr(Z, Float32Array); H = gr(H, Float32Array); S = gr(S, Float32Array); O = gr(O, Uint8Array); }
+    if (k + q.length > cap) { cap *= 2; const gr = (A, T) => { const B = new T(cap); B.set(A); return B; }; X = gr(X, Float32Array); Z = gr(Z, Float32Array); H = gr(H, Float32Array); S = gr(S, Float32Array); O = gr(O, Uint8Array); TN = gr(TN, Uint8Array); RL = gr(RL, Uint8Array); }
     let x = 0, y = 0, s = 0;
     for (let i = 0; i < q.length; i += 2) {
       const dx = +q[i], dy = +q[i + 1]; x += dx; y += dy; if (i) s += Math.hypot(dx, dy) / 10;
@@ -84,7 +94,7 @@ function parseRoads(txt) {
     }
     c.len[e] = s;
   }
-  c.st[n] = k; c.X = X; c.Z = Z; c.H = H; c.S = S; c.O = O; c.nN = nn + 1;
+  c.st[n] = k; c.X = X; c.Z = Z; c.H = H; c.S = S; c.O = O; c.TN = TN; c.RL = RL; c.nN = nn + 1;
   c.nx = new Float32Array(c.nN); c.nz = new Float32Array(c.nN); c.nh = new Float32Array(c.nN);
   const deg = new Int32Array(c.nN + 1);
   for (let e = 0; e < n; e++) { deg[c.a[e]]++; deg[c.b[e]]++; const p = c.st[e], q = c.st[e + 1] - 1; c.nx[c.a[e]] = X[p]; c.nz[c.a[e]] = Z[p]; c.nh[c.a[e]] = H[p]; c.nx[c.b[e]] = X[q]; c.nz[c.b[e]] = Z[q]; c.nh[c.b[e]] = H[q]; }
@@ -134,20 +144,20 @@ export function nearest(x, z, r, ok, out = NR) {
 // what a wheel at (x,z) currently at height y stands on
 const SF = { y: 0, e: -1, road: false, dirt: false, blocked: false, s: 0 };
 export function surface(x, z, y) {
-  const { X, Z, H, S, w, cls } = city, g = ground(x, z); let best = 1e9, wall = false, trench = false;
+  const { X, Z, H, S, w, cls, nC, TN, RL } = city, g = ground(x, z); let best = 1e9, wall = false, trench = false, rail = false, lane = false;
   SF.e = -1; SF.road = false; SF.dirt = true; SF.blocked = false; SF.y = g;
   near(x, z, 9, (e, k) => {
     const ex = X[k + 1] - X[k], ez = Z[k + 1] - Z[k], l2 = ex * ex + ez * ez || 1e-6;
     let t = ((x - X[k]) * ex + (z - Z[k]) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const d = Math.hypot(x - X[k] - ex * t, z - Z[k] - ez * t), h = H[k] + (H[k + 1] - H[k]) * t, dy = h - y;
+    const d = Math.hypot(x - X[k] - ex * t, z - Z[k] - ez * t), h = H[k] + (H[k + 1] - H[k]) * t, dy = h - y; if (e >= nC) { if (Math.abs(dy) > 4) return; if (RL[k] && RL[k + 1] && d > w[e] - .45 && d < w[e] + 2 && RL[k] & RL[k + 1] & ((x - X[k]) * -ez + (z - Z[k]) * ex > 0 ? 2 : 1)) rail = true; }
     const hw = Math.abs(h - g) > .9 ? Math.max(1.3, w[e] - .3) : w[e] + .5; if (d > hw) return;
-    if (Math.abs(dy) < 1.5) {
+    if (Math.abs(dy) < 1.5) { if (d < w[e] - .9) lane = true;
       const rank = d / hw + Math.abs(dy) * .8 + (cls[e] > 8 && cls[e] < 11 ? 2 : 0);
       if (rank < best) { best = rank; SF.e = e; SF.y = h; SF.road = true; SF.dirt = cls[e] === 9; SF.s = S[k] + Math.sqrt(l2) * t; }
     } else if (dy > 0 && dy < 3.4 && d < hw - .6) wall = true;
     if (h - g < -.9 && d < hw) trench = true;
   });
-  if (!SF.road) { if (Math.abs(g - y) > 1.6 || wall || trench) SF.blocked = true; }
+  if (rail && !lane) SF.blocked = true; if (!SF.road) { if (Math.abs(g - y) > 1.6 || wall || trench) SF.blocked = true; }
   return SF;
 }
 
@@ -202,12 +212,13 @@ function path(x0, z0, x1, z1, any) {
     }
   }
   const pts = []; const add = (e, rev) => { const p = c.st[e], q = c.st[e + 1]; if (rev) for (let k = p; k < q; k++) pts.push([c.X[k], c.Z[k], c.H[k]]); else for (let k = q - 1; k >= p; k--) pts.push([c.X[k], c.Z[k], c.H[k]]); };
+  const part = (e, s0, s1) => { const L = []; for (let k = c.st[e]; k < c.st[e + 1]; k++) if (c.S[k] > Math.min(s0, s1) + .3 && c.S[k] < Math.max(s0, s1) - .3) L.push([c.X[k], c.Z[k], c.H[k]]); if (s1 < s0) L.reverse(); pts.push(...L); }; // the bends of the first and the last street, from s0 to s1
   pts.push([B.x, B.z, B.h]);
-  if (A.e === B.e && (any || !(c.one[A.e] && B.s < A.s))) pts.push([A.x, A.z, A.h]);
+  if (A.e === B.e && (any || !(c.one[A.e] && B.s < A.s))) { part(B.e, B.s, A.s); pts.push([A.x, A.z, A.h]); }
   else {
-    if (end < 0) return null;
-    for (let n = end; ;) { pts.push([c.nx[n], c.nz[n], c.nh[n]]); const e = from[n]; if (e < 0) break; const fwd = c.b[e] === n; add(e, !fwd); n = fwd ? c.a[e] : c.b[e]; }
-    pts.push([A.x, A.z, A.h]);
+    if (end < 0) return null; part(B.e, B.s, c.a[B.e] === end && (c.b[B.e] !== end || B.s <= c.len[B.e] / 2) ? 0 : c.len[B.e]); let first = end;
+    for (let n = end; ;) { const e = from[n]; if (n === end || e < 0) pts.push([c.nx[n], c.nz[n], c.nh[n]]); first = n; if (e < 0) break; const fwd = c.b[e] === n; add(e, !fwd); n = fwd ? c.a[e] : c.b[e]; }
+    part(A.e, c.a[A.e] === first && (c.b[A.e] !== first || A.s <= c.len[A.e] / 2) ? 0 : c.len[A.e], A.s); pts.push([A.x, A.z, A.h]);
   }
   pts.reverse(); const out = [pts[0]]; for (const p of pts) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .5) out.push(p); }
   let len = 0; const cum = [0]; for (let i = 1; i < out.length; i++) { len += Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]); cum.push(len); }

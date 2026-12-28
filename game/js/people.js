@@ -1,6 +1,7 @@
 // People on the pavements and in the cafés, and the pigeons over the roofs. They always get out of your way.
 import * as T from '../lib/three.module.min.js';
 import { city, ground, nearest, at } from './city.js';
+import { wild, inTown } from './wild.js';
 import { world, Geo, lin, pbox, cyl, buildingsNear, insideB, CH } from './world.js';
 import { personMat, birdMat } from './mats.js';
 import { player, guests, SHAPES } from './cars.js';
@@ -33,7 +34,7 @@ function around(e, d, side) { // keep the kerb on the same hand: at a corner tak
   const n = d > 0 ? city.b[e] : city.a[e]; at(e, d > 0 ? city.len[e] : 0, P); const h = Math.atan2(P.dx * d, P.dz * d); let best = null, bd = 9; for (let k = city.ns[n]; k < city.ns[n + 1]; k++) { const f = city.ne[k]; if (f === e || city.cls[f] === 9) continue; const fd = city.a[f] === n ? 1 : -1; at(f, fd > 0 ? 0 : city.len[f], P); let t = (h - Math.atan2(P.dx * fd, P.dz * fd)) * side; t = Math.atan2(Math.sin(t), Math.cos(t)); const q = Math.PI - t; if (q < bd) { bd = q; best = [f, fd]; } } return best || [e, -d];
 }
 function walker(cx, cz, R, vis) {
-  for (let t = 0; t < 8; t++) { const a = Math.random() * 6.28, r = R * (.3 + Math.random() * .7), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, bz = Math.hypot(x, z - 200) < 750; if (!bz && Math.random() < .35) continue; nearest(x, z, 40, e => (city.street[e] || city.cls[e] === 10) && city.cls[e] > 1 && city.cls[e] !== 11 && !city.lev[e], Q); if (Q.e < 0) continue; const e = Q.e, d = Math.random() < .5 ? 1 : -1, s = d > 0 ? Q.s : city.len[e] - Q.s, side = Math.random() < .5 ? 1 : -1; const o = { k: Math.random() < .42 ? 0 : Math.random() < .72 ? 1 : 2, e, d, s, side, v: 1.05 + Math.random() * .55, off: city.w[e] + .8, x: 0, z: 0, h: 0, amp: 1, jx: 0, jz: 0, t: Math.random(), child: Math.random() < .1 };
+  for (let t = 0; t < 8; t++) { const a = Math.random() * 6.28, r = R * (.3 + Math.random() * .7), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, bz = Math.hypot(x, z - 200) < 750; if (!bz && Math.random() < .35) continue; nearest(x, z, 40, e => (city.street[e] || city.cls[e] === 10) && (e < city.nC || wild.ready && inTown(x, z)) && city.cls[e] > 1 && city.cls[e] !== 11 && !city.lev[e], Q); if (Q.e < 0) continue; const e = Q.e, d = Math.random() < .5 ? 1 : -1, s = d > 0 ? Q.s : city.len[e] - Q.s, side = Math.random() < .5 ? 1 : -1; const o = { k: Math.random() < .42 ? 0 : Math.random() < .72 ? 1 : 2, e, d, s, side, v: 1.05 + Math.random() * .55, off: city.w[e] + .8, x: 0, z: 0, h: 0, amp: 1, jx: 0, jz: 0, t: Math.random(), child: Math.random() < .1 };
     if (city.cls[e] === 10) o.off = (Math.random() - .5) * city.w[e] * 1.5; roadside(e, d, s, side, o.off, P); if (vis && vis(P.x, P.z)) continue; if (blocked(P.x, P.z)) continue; o.x = P.x; o.z = P.z; o.h = Math.atan2(P.dx, P.dz); if (o.child && o.k < 2) o.small = .66; return dress(o); } return null;
 }
 const blocked = (x, z) => { buildingsNear(x, z, 1, nb); for (const b of nb) if (insideB(b, x, z, .25)) return true; return false; };

@@ -1,6 +1,7 @@
 // The city map (full screen) and the small round one, drawn like a road sign: white streets on sign blue.
 import { city } from './city.js';
 import { KINDS, STAR, placesIn } from './places.js';
+import { wild } from './wild.js';
 
 const B = 1000, GRP = c => c <= 1 ? 0 : c <= 3 ? 1 : c === 4 || c === 5 || c === 11 ? 2 : c === 9 || c === 10 ? 4 : 3;
 const buckets = new Map(); export const driven = { set: null, path: new Path2D(), km: 0, n: 0 };
@@ -20,6 +21,7 @@ let parkP; function parkPath() { if (!parkP) { parkP = new Path2D(); for (const 
 
 // draw roads into ctx whose transform already maps metres to pixels; s = pixels per metre
 export function drawRoads(g, s, x0, z0, x1, z1, dpr) {
+  const R = wild.relief; if (R && x1 > R.x && x0 < R.x + R.w && z0 < R.z + R.h && z1 > R.z) { const q = R.w / R.c.width, i0 = Math.max(0, Math.floor((x0 - R.x) / q) - 1), j0 = Math.max(0, Math.floor((z0 - R.z) / q) - 1), i1 = Math.min(R.c.width, Math.ceil((x1 - R.x) / q) + 1), j1 = Math.min(R.c.height, Math.ceil((z1 - R.z) / q) + 1); g.drawImage(R.c, i0, j0, i1 - i0, j1 - j0, R.x + i0 * q, R.z + j0 * q, (i1 - i0) * q, (j1 - j0) * q); } // only the piece in view: Safari's engine draws nothing when the rest reaches far outside
   g.fillStyle = COL.park; g.fill(parkPath()); const cl = city.citadel.l; g.beginPath(); cl.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = '#c78a4c'; g.fill();
   g.lineCap = 'round'; g.lineJoin = 'round'; const vis = []; for (const b of buckets.values()) if ((b.i + 1.3) * B > x0 && (b.i - .3) * B < x1 && (b.j + 1.3) * B > z0 && (b.j - .3) * B < z1) vis.push(b);
   const px = v => v * dpr / s; const W = [Math.max(px(2.1), 11), Math.max(px(1.35), 9), Math.max(px(.7), 7), Math.max(px(.42), 5), Math.max(px(.35), 3)];
@@ -61,8 +63,8 @@ export class CityMap {
   get w() { return this.cv.clientWidth; } get h() { return this.cv.clientHeight; }
   toPx(x, z) { return [(x - this.x) * this.s + this.w / 2, (z - this.z) * this.s + this.h / 2]; }
   toWorld(a, b) { return [(a - this.w / 2) / this.s + this.x, (b - this.h / 2) / this.s + this.z]; }
-  zoom(f, a = this.w / 2, b = this.h / 2) { const [x, z] = this.toWorld(a, b); this.s = Math.max(Math.min(this.w, this.h) / 27500, Math.min(2.2, this.s * f)); const [x2, z2] = this.toWorld(a, b); this.x += x - x2; this.z += z - z2; this.touch(); }
-  touch() { this.x = Math.max(-13500, Math.min(13500, this.x)); this.z = Math.max(-13500, Math.min(13500, this.z)); this.last = performance.now(); this.dirty = this.stale = true; }
+  zoom(f, a = this.w / 2, b = this.h / 2) { const [x, z] = this.toWorld(a, b); this.s = Math.max(Math.min(this.w, this.h) / 52000, Math.min(2.2, this.s * f)); const [x2, z2] = this.toWorld(a, b); this.x += x - x2; this.z += z - z2; this.touch(); }
+  touch() { this.x = Math.max(-13500, Math.min(33000, this.x)); this.z = Math.max(-28000, Math.min(13500, this.z)); this.last = performance.now(); this.dirty = this.stale = true; }
   open(x, z, s) { const d = Math.min(2, devicePixelRatio || 1); this.d = d; this.cv.width = this.buf.width = this.w * d; this.cv.height = this.buf.height = this.h * d; this.x = x; this.z = z; if (s) this.s = s; this.last = 0; this.dirty = this.stale = true; }
   render(p, route, pick, pals = []) {
     this.pals = pals;

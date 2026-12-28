@@ -1,4 +1,4 @@
-ffbcb6eced
+712db91947
 js/version.js
 js/audio.js
 js/cars.js
@@ -20,8 +20,10 @@ js/lm-forms.js
 js/lm-fun.js
 js/lm-grand.js
 js/lm-greens.js
+js/lm-palace.js
 js/lm-parks.js
 js/lm-rising.js
+js/lm-safin.js
 js/lm-service.js
 js/lm-towers.js
 js/lm-towns.js
@@ -41,4 +43,5 @@ js/spans.js
 js/tour.js
 js/tracks.js
 js/walks.js
+js/wild.js
 js/world.js

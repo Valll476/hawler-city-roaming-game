@@ -31,7 +31,7 @@ function send() { // a car that stands still is still there for the others: in t
 document.addEventListener('visibilitychange', send);
 
 // what arrives comes from other people's devices, so nothing is trusted: numbers are checked, names are plain text
-const okDrive = d => Array.isArray(d) && d.length === 8 && d.every(v => typeof v === 'number' && Number.isFinite(v)) && Math.abs(d[1]) < 14500 && Math.abs(d[3]) < 14500 && Math.abs(d[2]) < 250 && Math.abs(d[5]) < 90 && Math.abs(d[6]) < 90;
+const okDrive = d => Array.isArray(d) && d.length === 8 && d.every(v => typeof v === 'number' && Number.isFinite(v)) && d[1] > -14500 && d[1] < 36000 && d[3] > -31000 && d[3] < 14500 && d[2] > -250 && d[2] < 1700 && Math.abs(d[5]) < 90 && Math.abs(d[6]) < 90;
 let since = 0;
 function take(q, now) {
   const d = q.presence.drive; let g = all.get(q.peer);

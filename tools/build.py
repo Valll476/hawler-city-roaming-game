@@ -295,6 +295,13 @@ for f in ("land_use", "land", "water", "infrastructure"):
             if p.is_empty or p.area < 25: continue
             areas.append((k, p))
 areas.sort(key=lambda t: -t[1].area)
+def cut(L):  # a nature reserve can reach 100 km out: keep only what lies in and just around the city; further pieces go to the end
+    a, b = [], []
+    for k, p in L:
+        x0, y0, x1, y1 = p.bounds; q = p if min(x0, y0) > -14800 and max(x1, y1) < 14800 else p.buffer(0).intersection(shapely.box(-14000, -14000, 14000, 14000)); q = sorted((g for g in getattr(q, "geoms", [q]) if g.geom_type == "Polygon" and g.area > 200), key=lambda g: -g.area)
+        a += [(k, g) for g in q[:1]]; b += [(k, g) for g in q[1:]]
+    return a + b
+areas = cut(areas)
 def ring(co):
     lx = ly = 0; out = []
     for x, y in list(co)[:-1]:

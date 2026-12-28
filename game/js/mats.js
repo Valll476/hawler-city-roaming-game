@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 
 export const U = {
-  uTime: { value: 0 }, uNight: { value: 0 }, uCar: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uCut: { value: 1 }, uWarm: { value: 0 }, uSun: { value: new T.Vector3(-.5, .8, .4) },
+  uTime: { value: 0 }, uNight: { value: 0 }, uCar: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uCut: { value: 1 }, uWarm: { value: 0 }, uSun: { value: new T.Vector3(-.5, .8, .4) }, uFar: { value: 0 }, uEdge: { value: new T.Vector4(-1e9, -1e9, 1e9, 1e9) }, // how open the view is once the city lies behind you; where the flat ground stops
   uSkyA: { value: new T.Color(.5, .6, .65) }, uSkyB: { value: new T.Color(.1, .25, .5) }, uGlow: { value: new T.Color(0, 0, 0) } // the sky at the horizon, overhead, and round the sun
 };
 
@@ -25,12 +25,12 @@ vec3 water(vec3 c,vec2 p,out vec3 m){ // ripples, the sky in them, sparks of sun
   vec3 V=normalize(vW-uCam), N=normalize(vec3(-gr.x*.34*fd,1.,-gr.y*.34*fd)), R=reflect(V,N); R.y=abs(R.y); float f0=.04+.96*pow(1.-max(0.,dot(-V,N)),4.5); m=skyc(R)*min(.62,f0*.95+.05); vec3 h=normalize(uSun-V); m+=(uGlow*1.4+vec3(1.,.95,.85)*.8*(1.-uNight))*pow(max(0.,dot(N,h)),340.)*2.4; return mix(c*.62,vec3(.02,.17,.22),.35)*(.86+.28*fb(p*.09)); }
 `;
 export const lowDetail = { on: false };
-function patch(m, { vHead = '', vMain = '', fHead = '', fColor = '', fEmit = '', cut = false, flat = false, back = false }, id) {
+export function patch(m, { vHead = '', vMain = '', fHead = '', fColor = '', fEmit = '', fFog = '', uniforms = null, cut = false, flat = false, back = false }, id) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, U, uniforms); if (fFog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', fFog);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${vHead}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n${vMain}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\nuniform float uTime,uNight,uCut,uWarm;uniform vec3 uCar,uCam,uSun,uSkyA,uSkyB,uGlow;\n${NOISE}${fHead}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\nuniform float uTime,uNight,uCut,uWarm,uFar;uniform vec4 uEdge;uniform vec3 uCar,uCam,uSun,uSkyA,uSkyB,uGlow;\n${NOISE}${fHead}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${back ? 'if(!gl_FrontFacing&&vH>0.&&vB.z<10.5&&vB.y<vH-1.3) discard;' : ''}${cut ? CUT : ''}${fColor}\ndiffuseColor.rgb*=cloud(vW.xz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmit}`);
     if (flat) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
@@ -50,7 +50,10 @@ const CUT = `
 
 // ---------------------------------------------------------------- ground & areas
 // what lies on open land when you look closely; it melts away with distance, long before it could flicker
-const WILD = `
+export const BARE = 'bare(p)', WILD = `
+vec3 bare(vec2 p){ float n=fb(p*.017), f=fb(p*.35), g=vn(p*2.4); // the dry earth of the plain
+  vec3 c=mix(vec3(.56,.455,.325),vec3(.67,.575,.43),n); c=mix(c,vec3(.47,.44,.27),smoothstep(.55,.85,fb(p*.045+40.))*.55); { float e=fb(p*.15+60.), y=fb(p*.021+90.); c=mix(c,mix(vec3(.50,.46,.25),vec3(.66,.56,.33),g),smoothstep(.52,.66,e)*smoothstep(.35,.6,y)*.5); c*=1.-.10*smoothstep(.6,.72,1.-e); }
+  return c*(.86+.2*f+.1*g); }
 const vec2 SH=vec2(.62,-.5); // which way shadows fall on the ground
 vec3 wild(vec3 c,vec2 p,float dry){ float fw=fwidth(p.x)+fwidth(p.y), fd=1.-smoothstep(.10,.36,fw); if(fd<=0.) return c; float day=1.-uNight*.75;
 #ifndef LOW
@@ -86,9 +89,7 @@ export function groundMat(areas) {
       if(abs(vK-1.)<.5||abs(vK-4.)<.5||abs(vK-5.)<.5||abs(vK-7.)<.5||abs(vK-10.)<.5||abs(vK-13.)<.5) c=turf(c,p,abs(vK-7.)<.5?.3:abs(vK-5.)<.5?.75:1.);
       else if(vK<.5||abs(vK-2.)<.5||abs(vK-3.)<.5||vK>15.5) c=wild(c,p,vK<.5?.35:.8);
       diffuseColor.rgb=c;` : `
-      vec2 p=vW.xz; float n=fb(p*.017), f=fb(p*.35), g=vn(p*2.4);
-      vec3 c=mix(vec3(.56,.455,.325),vec3(.67,.575,.43),n); c=mix(c,vec3(.47,.44,.27),smoothstep(.55,.85,fb(p*.045+40.))*.55); { float e=fb(p*.15+60.), y=fb(p*.021+90.); c=mix(c,mix(vec3(.50,.46,.25),vec3(.66,.56,.33),g),smoothstep(.52,.66,e)*smoothstep(.35,.6,y)*.5); c*=1.-.10*smoothstep(.6,.72,1.-e); }
-      c*=.86+.2*f+.1*g; diffuseColor.rgb=wild(c,p,1.);`
+      vec2 p=vW.xz; if(p.x<uEdge.x||p.x>uEdge.z||-p.y<uEdge.y||-p.y>uEdge.w) discard; diffuseColor.rgb=wild(bare(p),p,1.);`
   }, 'gnd' + (areas ? 1 : 0));
 }
 export function moundMat() {
@@ -130,7 +131,7 @@ export function roadMat(stencil, wall) {
           if(mine&&za<30.){ w=max(w,step(12.9,za)*step(za,13.35)*step(abs(x),hw-.4)); float ax=(fract(q)-.5)*lw,ay=za-17.; float st=step(0.,ay)*step(ay,4.2)*step(abs(ax),.09), hd=step(-1.5,ay)*step(ay,.1)*step(abs(ax),(ay+1.5)*.34);
             float side=l>N-1.5&&N>1.5?1.:l<.5&&N>1.5&&t<.5?-1.:0.; if(side!=0.){ float bx=ax*side; hd=step(abs(ay-1.1),.5*(1.-clamp((bx-.45)/.75,0.,1.)))*step(.45,bx)*step(bx,1.2); st=max(st*step(.95,ay),step(abs(ay-1.1),.1)*step(0.,bx)*step(bx,.5)); } w=max(w,max(st,hd)*.9); }
         }
-        vec2 mc=floor(p/23.); vec2 mo=(vec2(h21(mc),h21(mc+7.))-.5)*14.+(mc+.5)*23.; float md=length(p-mo); if(md<.42) c=mix(vec3(.13),vec3(.19),step(.5,fract((p.x+p.y)*4.)))*step(md,.38)+vec3(.09)*step(.38,md);
+        vec2 mc=floor(p/23.); vec2 mo=(vec2(h21(mc),h21(mc+7.))-.5)*14.+(mc+.5)*23.; float md=length(p-mo); if(md<.42&&vW.y<40.) c=mix(vec3(.13),vec3(.19),step(.5,fract((p.x+p.y)*4.)))*step(md,.38)+vec3(.09)*step(.38,md);
         #ifndef LOW
         float cr=abs(vn(p*.9+3.)-.5)+abs(vn(p*2.7)-.5)*.35; c*=1.-.28*smoothstep(.035,.0,cr)*step(.5,vn(p*.05+2.));
         #endif

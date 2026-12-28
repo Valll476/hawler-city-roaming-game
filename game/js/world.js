@@ -1,12 +1,12 @@
 // Streams the city around the car: road ribbons, buildings, trees, lamps, landmarks, light.
 import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
-import { city, text, ground, near, edgesNear, nearest, degree, at, MOUND } from './city.js';
+import { fromTop, city, text, ground, near, edgesNear, nearest, degree, at, outside, MOUND } from './city.js';
 import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat } from './mats.js';
 import SHAPES from './shapes.js';
 
 const CH = 250, TILE = 2000;
-export const world = { scene: new T.Scene(), chunks: new Map(), parked: [], quality: 1, shadow: 2048, near: true, detail: null };
+export const world = { scene: new T.Scene(), chunks: new Map(), parked: [], quality: 1, shadow: 2048, near: true, detail: null, wild: null, shade: 0, y: 0, flat: [], calm: [] }; // wild: what wild.js adds outside the city; shade: 1 deep in a tunnel; y: how high the light has to look
 const { scene } = world;
 
 // ---------------------------------------------------------------- growable geometry
@@ -81,9 +81,9 @@ function buildAreas() {
     }
     if ([8, 9, 14, 15].includes(k)) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of rings[0]) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } world.bare.push({ ring: rings[0], holes: rings.slice(1), x0, x1, y0, y1 }); }
   }
-  const m = new T.Mesh(G.build(), M.area); m.renderOrder = -9; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+  const m = new T.Mesh(G.build(), M.area); m.renderOrder = -9; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); world.flat.push(m);
 }
-function buildWalks() { loadWalks(city.pathsText, CH); city.pathsText = null; for (const G of walkGeos(Geo, lin)) if (G.ix.length) { const m = new T.Mesh(G.build(), M.area); m.renderOrder = -8.6; m.receiveShadow = true; scene.add(m); } }
+function buildWalks() { loadWalks(city.pathsText, CH); city.pathsText = null; for (const G of walkGeos(Geo, lin)) if (G.ix.length) { const m = new T.Mesh(G.build(), M.area); m.renderOrder = -8.6; m.receiveShadow = true; scene.add(m); world.flat.push(m); } }
 function buildMound() {
   const { MG, MN, MO } = MOUND, g = MOUND.grid(), G = new Geo({ p: 3, n: 3 }), W = MN + 1;
   for (let j = 0; j <= MN; j++) for (let i = 0; i <= MN; i++) {
@@ -96,7 +96,7 @@ function buildMound() {
 
 // ---------------------------------------------------------------- roads
 const RS = { p: 3, n: 3, aR: 4, aE: 4 }, MAIN = c => c <= 3, SIDE = c => c === 9 ? 0 : c <= 4 ? 2.4 : 1.5;
-const rtype = e => { const c = city.cls[e]; return c === 9 ? 3 : c === 10 ? 4 : c <= 3 || (c === 11 && city.w[e] > 3) ? (city.one[e] ? 0 : 1) : c === 4 ? (city.one[e] ? 0 : 1) : 2; };
+const rtype = e => { const c = city.cls[e]; return e >= city.nC && c >= 6 ? 1 : c === 9 ? 3 : c === 10 ? 4 : c <= 3 || (c === 11 && city.w[e] > 3) ? (city.one[e] ? 0 : 1) : c === 4 ? (city.one[e] ? 0 : 1) : 2; };
 const lift = e => .045 + (11 - (city.cls[e] === 11 ? 3.5 : city.cls[e])) * .008 + (e % 5) * .0014;
 const cover = (x, z, h, self) => { // is another carriageway at this height already here?
   const { X, Z, H, w } = city; let hit = false;
@@ -120,15 +120,15 @@ function roadMeshes(cx, cz) {
     const strip = (G, w2, yy, t, up = true) => {
       for (let i = 0; i < n; i++) {
         const k = p + i, s = c.S[k], E = [s + ja, len - s + jb, sa, sb]; for (const d of [-w2, w2]) G.v({ p: [c.X[k] + RX[i] * d, c.H[k] + yy, c.Z[k] + RZ[i] * d], n: UP, aR: [d, s, hw, t], aE: E });
-        if (i) { const v = G.n; G.quad(v - 4, v - 3, v - 1, v - 2); }
+        if (i && !(e >= c.nC && fromTop(c.X[k], c.Z[k]) < 0 && fromTop(c.X[k - 1], c.Z[k - 1]) < 0)) { const v = G.n; G.quad(v - 4, v - 3, v - 1, v - 2); }
       }
     };
-    strip(A, hw, y, ty);
+    strip(A, hw, y, ty); const open = e >= c.nC; // the road into the hills: no pavements, and walls only on its bridges; wild.js does the rest
     let flat = true; if (hot) for (let k = p; k < q; k++) if (Math.abs(c.H[k] - ground(c.X[k], c.Z[k])) > .25) flat = false;
-    if (sd && flat && ty !== 4) strip(W, hw + sd, .022, c.cls[e] <= 4 ? 6 : 7);
+    if (sd && flat && !open && ty !== 4) strip(W, hw + sd, .022, c.cls[e] <= 4 ? 6 : 7);
     if (!flat) for (let i = 0; i < n - 1; i++) {
       const k = p + i, h0 = c.H[k], h1 = c.H[k + 1], g0 = ground(c.X[k], c.Z[k]), g1 = ground(c.X[k + 1], c.Z[k + 1]), hm = (h0 + h1) / 2 - (g0 + g1) / 2;
-      if (hm < -.12) { const v = K.n, o = hw + .3; for (const j of [0, 1]) for (const d of [-o, o]) K.v({ p: [c.X[k + j] + RX[i + j] * d, .03, c.Z[k + j] + RZ[i + j] * d] }); K.quad(v, v + 1, v + 3, v + 2); }
+      if (open && !(c.O[k] && c.O[k + 1])) continue; if (hm < -.12) { const v = K.n, o = hw + .3; for (const j of [0, 1]) for (const d of [-o, o]) K.v({ p: [c.X[k + j] + RX[i + j] * d, .03, c.Z[k + j] + RZ[i + j] * d] }); K.quad(v, v + 1, v + 3, v + 2); }
       if (Math.abs(hm) < .3) continue;
       for (const sg of [-1, 1]) {
         const o = hw + .25, X0 = c.X[k] + RX[i] * o * sg, Z0 = c.Z[k] + RZ[i] * o * sg, X1 = c.X[k + 1] + RX[i + 1] * o * sg, Z1 = c.Z[k + 1] + RZ[i + 1] * o * sg;
@@ -156,7 +156,7 @@ function roadMeshes(cx, cz) {
     if (degree(nd) < 2) continue; const hw = c.w[e], x = c.nx[nd], z = c.nz[nd], h = c.nh[nd], st = c.a[e] === nd, len = c.len[e], g = ground(x, z);
     at(e, st ? Math.min(6, len) : Math.max(0, len - 6), D); const run = Math.min(6, len) || 1, sl = c.hot[e] || g > .1 ? (D.h - h) / run : 0, ux = (D.x - x) / run, uz = (D.z - z) / run, ty = rtype(e), dt = ty === 3 ? 3 : ty === 4 ? 4 : ty === 2 ? 2 : 5;
     const disc = (G, r, yy, t) => { const v0 = G.v({ p: [x, h + yy, z], n: UP, aR: [0, 0, r, t], aE: [0, 0, 0, 0] }); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832, ox = Math.cos(a) * r, oz = Math.sin(a) * r; G.v({ p: [x + ox, h + yy + sl * (ox * ux + oz * uz), z + oz], n: UP, aR: [0, 0, r + 9, t], aE: [0, 0, 0, 0] }); G.tri(v0, v0 + 1 + (i + 1) % 14, v0 + 1 + i); } };
-    disc(A, hw, lift(e) - .003, dt); if (SIDE(c.cls[e]) && Math.abs(h - g) < .2 && ty !== 4) disc(W, hw + SIDE(c.cls[e]), .02, c.cls[e] <= 4 ? 6 : 7);
+    disc(A, hw, lift(e) - .003, dt); if (e >= c.nC) continue; if (SIDE(c.cls[e]) && Math.abs(h - g) < .2 && ty !== 4) disc(W, hw + SIDE(c.cls[e]), .02, c.cls[e] <= 4 ? 6 : 7);
     if (h - g < -.25) { const v0 = K.v({ p: [x, .03, z] }); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832; K.v({ p: [x + Math.cos(a) * hw, .03, z + Math.sin(a) * hw] }); K.tri(v0, v0 + 1 + (i + 1) % 14, v0 + 1 + i); } }
   }
   const out = []; const add = (G, m, ro, cast) => { if (!G.ix.length) return; const o = new T.Mesh(G.build(), m); o.renderOrder = ro; o.receiveShadow = true; o.castShadow = !!cast; out.push(o); };
@@ -169,9 +169,9 @@ const tiles = new Map();
 function tileFor(tx, ty) {
   const k = tx + '_' + ty; let t = tiles.get(k); if (t) { t.used = performance.now(); return t; }
   t = { ready: false, used: performance.now(), cells: new Map() }; tiles.set(k, t);
-  if (!city.tiles.has(k)) { t.ready = true; return t; }
-  const get = n => text(`data/b/${k}.csv`).catch(() => n ? new Promise(r => setTimeout(r, 1500)).then(() => get(n - 1)) : '');
-  get(4).then(txt => { parseTile(t, txt, tx * TILE, ty * TILE); t.ready = true; });
+  const from = [city.tiles.has(k) && 'data/b/', city.safin.tiles.includes(k) && 'data/safin/b/'].filter(Boolean); if (!from.length) { t.ready = true; return t; }
+  const get = (d, n) => text(`${d}${k}.csv`).catch(() => n ? new Promise(r => setTimeout(r, 1500)).then(() => get(d, n - 1)) : '');
+  Promise.all(from.map(d => get(d, 4))).then(l => { for (const txt of l) parseTile(t, txt, tx * TILE, ty * TILE); t.ready = true; });
   if (tiles.size > (world.quality < .8 ? 14 : 30)) { const old = [...tiles].filter(e => e[1].ready).sort((a, b) => a[1].used - b[1].used)[0]; if (old) tiles.delete(old[0]); }
   return t;
 }
@@ -324,7 +324,7 @@ function* propMeshes(cx, cz, blds, nbr) {
     for (const [x, z] of by.tree) if (R() < .72 && dry(x, -z) && off(x, z, 1.6) && free(x, z, 1.3)) tree(x, z, (x * 7 + z * 3 & 255) < 90 ? 1 : 0, .7 + R() * .3); yield;
   }
   for (const e of edgesNear(x0 + CH / 2, z0 + CH / 2, CH / 2)) {
-    const c = city.cls[e], w = city.w[e], len = city.len[e]; if (c === 9 || c === 10) continue; const main = c <= 3, sp = main ? 32 : c === 4 ? 40 : 0, ph = (e * 37) % 20;
+    const c = city.cls[e], w = city.w[e], len = city.len[e]; if (c === 9 || c === 10 || e >= city.nC) continue; const main = c <= 3, sp = main ? 32 : c === 4 ? 40 : 0, ph = (e * 37) % 20;
     if (sp) for (let s = ph; s < len; s += sp) for (const sd of city.one[e] ? [1] : (((s / sp) | 0) & 1 ? [1] : [-1])) {
       at(e, s, P); const o = (w + .9) * sd, x = P.x - P.dz * o, z = P.z + P.dx * o; if (!inC(x, z)) continue; const up = P.h - ground(x, z); if (up < -.3 || !off(x, z, .4)) continue;
       const an = Math.atan2(P.dz * sd, -P.dx * sd), y = P.h; lamps.push([x, y, z, an, 1]); pools.push([x + P.dz * 3 * sd, y + .16, z - P.dx * 3 * sd, 0, main ? 11 : 9]);
@@ -373,7 +373,7 @@ function buildSpecials() {
     if (p.t === 'runway' || p.t === 'taxiway') { const l = p.l, w = p.t === 'runway' ? 30 : 11; let s = 0; for (let i = 0; i < l.length; i++) { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = -(b[1] - a[1]) / dl, rz = (b[0] - a[0]) / dl; if (i) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); for (const d of [-w, w]) A.v({ p: [l[i][0] + rx * d, p.t === 'runway' ? .16 : .13, l[i][1] + rz * d], n: UP, aR: [d, s, w, p.t === 'runway' ? 9 : 5], aE: [0, 0, 0, 0] }); if (i) { const v = A.n; A.quad(v - 4, v - 3, v - 1, v - 2); } } }
   }
   grandGate(G); airfield(G);
-  const m = new T.Mesh(G.build(), M.bld); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+  const m = new T.Mesh(G.build(), M.bld); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); world.flat.push(m);
   if (A.ix.length) { const a = new T.Mesh(A.build(), M.walk); a.renderOrder = -7.5; a.receiveShadow = true; a.frustumCulled = false; scene.add(a); }
   flag(); fountains();
 }
@@ -421,30 +421,31 @@ function fountains() {
 const queue = [];
 function* chunkJob(ch) {
   const add = m => { if (!m || ch.dead) { m?.geometry?.dispose?.(); return; } m.matrixAutoUpdate = false; ch.g.add(m); };
+  if (ch.wild && !world.wild?.ready()) { if (ch.wild > 1) { ch.full = true; return; } } // the hills are not here yet: this square is made again when they are
   for (const m of roadMeshes(ch.cx, ch.cz)) add(m); yield;
   const tx = Math.floor(ch.cx * CH / TILE), ty = Math.floor(-(ch.cz + 1) * CH / TILE), t = tileFor(tx, ty); while (!t.ready) { if (ch.dead) return; yield 'wait'; }
   ch.blds = (t.cells.get(ch.cx + ',' + ch.cz) || []).concat(solids.get(ch.cx + ',' + ch.cz) || []); add(yield* bldMesh(ch.blds)); yield;
-  if (ch.dead) return; const p = yield* propMeshes(ch.cx, ch.cz, ch.blds); for (const m of p.meshes) add(m); ch.cars = p.cars; ch.full = true; world.fresh = true;
+  if (ch.dead) return; if (ch.wild < 2) { const p = yield* propMeshes(ch.cx, ch.cz, ch.blds); for (const m of p.meshes) add(m); ch.cars = p.cars; } if (ch.wild && world.wild?.ready()) yield* world.wild.chunk(ch, add); ch.full = true; world.fresh = true;
   while (!world.near) { if (ch.dead) return; yield 'idle'; }
-  if (world.detail) yield* world.detail(ch, m => { if (ch.dead) m.geometry.dispose(); else { m.matrixAutoUpdate = false; ch.det.add(m); } });
+  if (world.detail && (ch.wild < 2 || ch.blds.length > 5)) yield* world.detail(ch, m => { if (ch.dead) m.geometry.dispose(); else { m.matrixAutoUpdate = false; ch.det.add(m); } });
 }
 export function updateWorld(x, z, R, dt, budget = 5, sh) { // sh: [x, z, R], where the shadows are needed, if that is not everywhere
   const now = performance.now(), i0 = Math.floor((x - R) / CH), i1 = Math.floor((x + R) / CH), j0 = Math.floor((z - R) / CH), j1 = Math.floor((z + R) / CH);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const k = i + ',' + j; if (world.chunks.has(k)) continue; const dx = Math.max(0, Math.abs(x - (i + .5) * CH) - CH / 2), dz = Math.max(0, Math.abs(z - (j + .5) * CH) - CH / 2); if (Math.hypot(dx, dz) > R) continue;
-    const ch = { cx: i, cz: j, g: new T.Group(), det: new T.Group(), blds: [], cars: [], spots: [], dead: false, full: false }; ch.g.add(ch.det); ch.job = chunkJob(ch); world.chunks.set(k, ch); scene.add(ch.g); queue.push(ch);
+    const ch = { cx: i, cz: j, g: new T.Group(), det: new T.Group(), blds: [], cars: [], spots: [], dead: false, full: false, wild: 0 }, far = outside((i + .5) * CH, (j + .5) * CH); ch.wild = far > CH * .71 ? 2 : far > 0 || outside(i * CH + (i > 0 ? CH : 0), j * CH + (j > 0 ? CH : 0)) > 0 ? 1 : 0; ch.g.add(ch.det); ch.job = chunkJob(ch); world.chunks.set(k, ch); scene.add(ch.g); queue.push(ch);
   }
-  for (const [k, ch] of world.chunks) { const d = Math.hypot((ch.cx + .5) * CH - x, (ch.cz + .5) * CH - z); ch.d = d; if (d > R + CH * 1.4) { ch.dead = true; scene.remove(ch.g); ch.g.traverse(o => { if (o.geometry && !shared(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); world.chunks.delete(k); } }
+  for (const [k, ch] of world.chunks) { const d = Math.hypot((ch.cx + .5) * CH - x, (ch.cz + .5) * CH - z); ch.d = d; if (d > R + CH * 1.4 || world.again && ch.wild) { ch.dead = true; scene.remove(ch.g); ch.g.traverse(o => { if (o.geometry && !o.userData.own && !shared(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); world.chunks.delete(k); } } world.again = false;
   if (queue.length) {
     queue.sort((a, b) => a.d - b.d); let i = 0;
     while (i < queue.length && performance.now() - now < budget) { const ch = queue[i]; if (ch.dead) { queue.splice(i, 1); continue; } const r = ch.job.next(); if (r.done) queue.splice(i, 1); else if (r.value === 'wait') i++; else if (r.value === 'idle') { ch.idle = true; i++; } }
   }
   let pend = 0; for (const c of queue) if (!c.full) pend++; world.pending = pend; for (const c of world.chunks.values()) c.det.visible = world.near;
   // light follows the car
-  mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi; scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
+  mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi; if (world.shade > 0) { const s = world.shade; sun.intensity *= 1 - .97 * s; hemi.color.lerp(_c.set(0xffd9a8), s); hemi.groundColor.lerp(_c.set(0x8a7358), s); hemi.intensity += (1.15 - hemi.intensity) * s; } scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
   plane.position.set(Math.round(x / 500) * 500, 0, Math.round(z / 500) * 500);
   if (sh) [x, z, R] = sh; const S = Math.min(420, Math.max(110, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
-  const tx = 2 * sc.right / world.shadow * 4; sun.target.position.set(Math.round(x / tx) * tx, 0, Math.round(z / tx) * tx); sun.position.copy(sun.target.position).addScaledVector(L.d, 620);
+  const tx = 2 * sc.right / world.shadow * 4; sun.target.position.set(Math.round(x / tx) * tx, Math.round(world.y / 6) * 6, Math.round(z / tx) * tx); sun.position.copy(sun.target.position).addScaledVector(L.d, 620);
   // motion
   const t = U.uTime.value += dt; if (flagM && flags.some(f => Math.hypot(x - f[0], z - f[1]) < 900)) { const a = flagM.geometry.attributes.position, b = flagM.userData.p; for (let i = 0; i < a.count; i++) { const u = b[i * 3], k = u / 21; a.array[i * 3 + 2] = Math.sin(u * .55 - t * 4.2) * 1.5 * k; a.array[i * 3 + 1] = b[i * 3 + 1] + Math.sin(u * .4 - t * 3) * .5 * k; } a.needsUpdate = true; flagM.geometry.computeVertexNormals(); }
 }

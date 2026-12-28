@@ -3,6 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { city, surface, nearest, near, at, degree, ground, SPEED } from './city.js';
 import { world, propGeo, pbox, lin, cyl, poolGeo, buildingsNear, parkedNear, CARCOL } from './world.js';
 import { propMat, poolMat, U } from './mats.js';
+import { wild, roomFor, inWild } from './wild.js';
 
 // ---------------------------------------------------------------- shapes (nose points to +z)
 const DARK = [.02, .022, .026], GLASS = [.035, .05, .062], RUB = [.016, .016, .018], RIM = [.42, .43, .45], CHR = [.55, .56, .58], W = [1, 1, 1];
@@ -92,11 +93,12 @@ export function stepPlayer(dt, inp) {
   if (gas > 0) a += vf < -.5 ? 15 * gas : 10.5 * gas * Math.max(0, 1 - Math.pow(Math.max(0, vf) / top, 1.7));
   if (br > 0) { if (vf > .6) { a -= 17 * br; p.brake = true; } else a -= 6.5 * br * Math.max(0, 1 + vf / 9); }
   if (inp.hand) { a -= Math.sign(vf) * Math.min(7, Math.abs(vf) / dt * .5); p.brake = true; }
+  const hill = wild.on && p.tilt ? -Math.sin(p.tilt) : 0; if (hill) { if (!p.road && hill > .3 && a > 0) a *= Math.max(0, 1 - (hill - .3) * 2.6); if (gas || br || Math.abs(vf) > .4 || !p.road) a -= 9.8 * hill * (p.road ? .34 : 1); } // up is work, down is not
   a -= vf * Math.abs(vf) * .0012 + Math.sign(vf) * Math.min(Math.abs(vf) / dt * .2, p.road ? .55 : 2.1) * (gas ? .4 : 1.6); if (!p.road && Math.abs(vf) > top) a -= Math.sign(vf) * 9;
   vf += a * dt;
   const av = Math.abs(vf), max = .60 / (1 + Math.pow(av / 15, 1.55)); const tgt = inp.steer * max, rate = (Math.abs(tgt) < Math.abs(p.steer) ? 5.5 : 3.2) * dt; p.steer += Math.max(-rate, Math.min(rate, tgt - p.steer));
   let yaw = -vf / sh.wb * Math.tan(p.steer) * (inp.hand && av > 5 ? 1.75 : 1.12); p.h += yaw * dt;
-  const grip = inp.hand ? 5.5 : p.road ? 19 : 10; const dv = Math.max(-grip * dt, Math.min(grip * dt, vr * (1 - Math.exp(-13 * dt)))); vr -= dv; p.slip = Math.abs(vr);
+  const grip = inp.hand ? 5.5 : p.road ? 19 : 10; const dv = Math.max(-grip * dt, Math.min(grip * dt, vr * (1 - Math.exp(-13 * dt)))); vr -= dv; if (wild.on && !p.road) { const l = (ground(p.x + rx * 1.3, p.z + rz * 1.3) - ground(p.x - rx * 1.3, p.z - rz * 1.3)) / 2.6; if (Math.abs(l) > .32) vr -= 9.8 * dt * l / Math.hypot(1, l); } p.slip = Math.abs(vr);
   const f2 = Math.sin(p.h), z2 = Math.cos(p.h); p.vx = f2 * vf - fz * vr; p.vz = z2 * vf + fx_ * vr; p.vf = vf; p.vr = vr; p.gas = gas;
   const ox = p.x, oz = p.z; p.x += p.vx * dt; p.z += p.vz * dt; collide();
   // edges of bridges, trenches and embankments
@@ -107,7 +109,8 @@ export function stepPlayer(dt, inp) {
     if (N.e >= 0) { const t = p.vx * N.dx + p.vz * N.dz, lx = p.vx - N.dx * t, lz = p.vz - N.dz * t, ln = Math.hypot(lx, lz); p.vx = N.dx * t * .985; p.vz = N.dz * t * .985; const want = Math.atan2(N.dx * Math.sign(t || 1), N.dz * Math.sign(t || 1)) + (vf < 0 ? Math.PI : 0); let d = want - p.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.1) p.h += d * Math.min(1, dt * 6); const inn = Math.hypot(N.x - ox, N.z - oz) || 1, on = Math.abs(N.h - p.y) < 1.6 ? 1 : -1; p.x += (N.x - ox) / inn * on * .05; p.z += (N.z - oz) / inn * on * .05; if (ln > 2.5) { p.hit = Math.max(p.hit, ln * .7); fx.sparks(p.x, p.y + .6, p.z, ln); } }
     else { p.vx *= -.2; p.vz *= -.2; } if (spd < .4 && c) { p.y += (ground(p.x, p.z) - p.y) * .2; }
   }
-  const B = city.box, mx = B[0] + 40, Mx = B[2] - 40, mz = -B[3] + 40, Mz = -B[1] - 40; if (p.x < mx || p.x > Mx) { p.x = Math.max(mx, Math.min(Mx, p.x)); p.vx *= -.3; p.edgeOfMap = 1; } if (p.z < mz || p.z > Mz) { p.z = Math.max(mz, Math.min(Mz, p.z)); p.vz *= -.3; p.edgeOfMap = 1; }
+  const B = city.box, mx = B[0] + 40, Mx = B[2] - 40, mz = -B[3] + 40, Mz = -B[1] - 40, may = (x, z) => x >= mx && x <= Mx && z >= mz && z <= Mz || roomFor(x, z);
+  if (!may(p.x, p.z)) { p.edgeOfMap = !wild.ready && inWild(p.x, p.z) ? 2 : 1; if (may(ox, oz)) { p.x = ox; p.z = oz; } else { p.x = Math.max(mx, Math.min(Mx, p.x)); p.z = Math.max(mz, Math.min(Mz, p.z)); } p.vx *= -.3; p.vz *= -.3; }
   const yf = surface(p.x + f2 * F, p.z + z2 * F, p.y).y, yr = surface(p.x - f2 * F, p.z - z2 * F, p.y).y, ty = (yf + yr) / 2; p.y += (ty - p.y) * Math.min(1, dt * 14); const bump = p.road ? 0 : Math.min(1, av / 14) * .012 * Math.sin(p.x * 1.7 + p.z * 1.1);
   p.tilt = (p.tilt || 0) + (-Math.atan2(yf - yr, F * 2) - (p.tilt || 0)) * Math.min(1, dt * 12); p.pitch += (-a * .0035 + bump - p.pitch) * Math.min(1, dt * 9); p.roll += (yaw * vf * .0048 + bump - p.roll) * Math.min(1, dt * 8);
   // gearbox for sound and dial
@@ -116,7 +119,7 @@ export function stepPlayer(dt, inp) {
 }
 let spin = 0;
 export function sync(dt) {
-  const p = player; p.g.position.set(p.x, p.y + .07, p.z); p.g.rotation.set(p.tilt || 0, p.h, 0); pm.body.rotation.set(p.pitch, 0, p.roll); spin += p.vf * dt / SHAPES[p.shape].r; pm.wheels.forEach((o, k) => { o.rotation.set(spin, k > 1 ? -p.steer : 0, 0); }); { const b = pm.bodies[p.shape].geometry.attributes.iB, on = p.brake ? 1 : 0; if (b.array[0] !== on) { b.array[0] = on; b.needsUpdate = true; } } headL.intensity = world.night > .25 ? (world.night - .25) * 210 : 0; p.under = false; for (const b of [0, 3.4]) { const X = p.x - (p.cx || 0) * b, Z = p.z - (p.cz || 0) * b; near(X, Z, 8, (e, k) => { if (p.under || !city.hot[e] && ground(p.x, p.z) - p.y < 1.2) return; const ex = city.X[k + 1] - city.X[k], ez = city.Z[k + 1] - city.Z[k]; let t = ((X - city.X[k]) * ex + (Z - city.Z[k]) * ez) / (ex * ex + ez * ez || 1e-6); t = t < 0 ? 0 : t > 1 ? 1 : t; if (city.H[k] + (city.H[k + 1] - city.H[k]) * t - p.y > 2.4 && Math.hypot(X - city.X[k] - ex * t, Z - city.Z[k] - ez * t) < city.w[e]) p.under = true; }); } pm.ghost.visible = p.under;
+  const p = player; p.g.position.set(p.x, p.y + .07, p.z); p.g.rotation.set(p.tilt || 0, p.h, 0); pm.body.rotation.set(p.pitch, 0, p.roll); spin += p.vf * dt / SHAPES[p.shape].r; pm.wheels.forEach((o, k) => { o.rotation.set(spin, k > 1 ? -p.steer : 0, 0); }); { const b = pm.bodies[p.shape].geometry.attributes.iB, on = p.brake ? 1 : 0; if (b.array[0] !== on) { b.array[0] = on; b.needsUpdate = true; } } { const k = Math.max(world.night, world.shade * .55); headL.intensity = k > .25 ? (k - .25) * 210 : 0; } p.under = false; for (const b of [0, 3.4]) { const X = p.x - (p.cx || 0) * b, Z = p.z - (p.cz || 0) * b; near(X, Z, 8, (e, k) => { if (p.under || !city.hot[e] && ground(p.x, p.z) - p.y < 1.2) return; const ex = city.X[k + 1] - city.X[k], ez = city.Z[k + 1] - city.Z[k]; let t = ((X - city.X[k]) * ex + (Z - city.Z[k]) * ez) / (ex * ex + ez * ez || 1e-6); t = t < 0 ? 0 : t > 1 ? 1 : t; if (city.H[k] + (city.H[k + 1] - city.H[k]) * t - p.y > 2.4 && Math.hypot(X - city.X[k] - ex * t, Z - city.Z[k] - ez * t) < city.w[e]) p.under = true; }); } pm.ghost.visible = p.under;
   U.uCar.value.set(p.x, p.y + .8, p.z);
 }
 

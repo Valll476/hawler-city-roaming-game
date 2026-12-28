@@ -9,7 +9,8 @@
 - the whole city: real streets, about 274,000 real building outlines, over a thousand place names in Kurdish and English
 - 218 km of real footpaths through the parks, with lamps, benches, ponds and playgrounds along them
 - 30 real footbridges over the big roads, with their stairs and people walking across
-- 93 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
+- the road out of the city to Shaqlawa, through the Masif Tunnel, and the bends up to the top of Mount Safin at 1,959 m, on the real lie of the land and the real road line
+- 97 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
 - look around by dragging the picture, from the rooftops down to the street, with the real mountains on the horizon
 - a car radio with live Kurdish stations, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
@@ -48,6 +49,8 @@ Then go to http://localhost:8123. After changing something in `game/js`, run `py
 | --- | --- |
 | `game/` | The game itself: plain JavaScript modules and three.js, no build step |
 | `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py`. Each is also there packed (`.gz`, a third of the size, made by `tools/pack.py`), which is what phones download |
+| `game/data/safin/` | The mountain side: road, land and colours, made by `tools/safin.py`. It is only fetched when a player heads that way |
+| `game/js/wild.js` | Draws the mountain side |
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
 | `game/js/meet.js`, `game/js/seats.js`, `game/js/friends.js` | The connection between the players, the places and the line, and the other players' cars |
@@ -71,11 +74,19 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && mkdi
 .venv/bin/python tools/fetch.py && .venv/bin/python tools/build.py && .venv/bin/python tools/places.py && .venv/bin/python -W ignore tools/shapes.py && .venv/bin/python -W ignore tools/paths.py && .venv/bin/python -W ignore tools/bridges.py && .venv/bin/python tools/pack.py
 ```
 
+The mountain side has its own two scripts (about 150 MB of downloads):
+
+```bash
+.venv/bin/python tools/fetch_safin.py && .venv/bin/python tools/safin.py && .venv/bin/python tools/pack.py
+```
+
 Overture removes old releases after a while. If the download fails, put a newer release in `REL` at the top of `tools/fetch.py`.
 
 ## Credits
 
 The mountains on the horizon are computed by `tools/horizon.py` from open elevation data (SRTM, public domain, through [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)).
+
+The land between the city and Mount Safin is made by `tools/safin.py` from three open sources. Its shape: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Its colours: contains modified Copernicus Sentinel data 2026 (Sentinel-2, 17 April 2026). Where its trees stand: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
 
@@ -83,4 +94,4 @@ The live stations belong to their makers. The game only plays the streams they s
 
 The Hasan Zirak station plays three recordings that are marked public domain on Wikimedia Commons, straight from there: [Kûř dellê feleka](https://commons.wikimedia.org/wiki/File:K%C3%BB%C5%99_dell%C3%AA_feleka_-_Hesen_Z%C3%AErek.ogg), [Şerte fiřê bidem](https://commons.wikimedia.org/wiki/File:%C5%9Eerte_fi%C5%99%C3%AA_bidem_bed_u_bedfe%C5%99%C3%AE_-_Hesen_Z%C3%AErek.ogg) and [شەو](https://commons.wikimedia.org/wiki/File:%D8%B4%DB%95%D9%88_-_%D8%AD%DB%95%D8%B3%DB%95%D9%86_%D8%B2%DB%8C%D8%B1%DB%95%DA%A9.ogg). It is left out when the game runs inside Claude, where a page may not load from other sites.
 
-Building heights, shop signs and many fronts are guessed. Landmarks are modelled from open outlines and written descriptions, so they are approximations.
+Building heights, shop signs and many fronts are guessed. Landmarks are modelled from open outlines and written descriptions, so they are approximations. The President's Palace stands on its true outline from the open map, but its walls, gates and gardens are free design. On Mount Safin the last 220 m to the top and the viewing place are made up; the open map ends the road just below the summit.
