@@ -9,7 +9,7 @@ import { U, lowDetail } from './mats.js';
 import { player, initCars, setCar, stepPlayer, sync, toRoad, placePlayer, stepFx, stepTraffic, traffic, resetTraffic, puff, guests, SHAPES } from './cars.js';
 import { initDetail } from './detail.js';
 import { people, initPeople, stepPeople, clearPeople } from './people.js';
-import { radio, STATIONS, now, songs, unlock, refresh, step as dial, station, power, volume, loadMine, addSongs, clearMine } from './radio.js';
+import { radio, STATIONS, now, songs, line, unlock, refresh, step as dial, station, power, volume, loadMine, addSongs, clearMine } from './radio.js';
 import { friends, friend, connect, tell, say, stepFriends, ghostAll, cleanName, SAY } from './friends.js';
 import { initMap, addParks, mark, driven, drawMini, CityMap } from './map.js';
 import { audio, startAudio, setSound, engine, horn, beep, thud, chime } from './audio.js';
@@ -175,6 +175,7 @@ $('phrases').replaceChildren(...SAY.map(([k, e], i) => { const b = el('button'),
 $('myName').addEventListener('input', e => { const v = cleanName(e.target.value); if (v !== e.target.value) e.target.value = v; friends.name = v.trim(); tell(); }); $('myName').addEventListener('change', () => { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); d.name = friends.name; saved.name = friends.name; localStorage.setItem(KEY, JSON.stringify(d)); } catch { } }); $('myName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 
 // ---------------------------------------------------------------- loop
+let sung = ''; setInterval(() => { const l = document.hidden ? '' : line(); if (l !== sung) { sung = l; const e = $('rLy'); e.textContent = l; e.hidden = !l; } }, 200); // the words of the song, as they are sung
 let smokeT = 0, last = 0, acc = 0, slow = 0, frames = 0, saveT = 0; const STEP = 1 / 90;
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000 || .016); last = now; if (document.hidden) return; tick(dt);

@@ -6,7 +6,7 @@ A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer
 - 218 km of real footpaths through the parks, with lamps, benches, ponds and playgrounds along them
 - 92 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
-- a car radio with original Kurdish-style music, or your own songs
+- a car radio with songs sung in Kurdish, Kurdish-style instrumentals, or your own songs
 - keyboard, gamepad, or one thumb on a phone; live driving with friends when it runs as a Claude artifact
 
 ## Play it on your computer
@@ -26,7 +26,7 @@ Then go to http://localhost:8123. Drive with W A S D or the arrow keys.
 | `game/` | The game itself: plain JavaScript modules and three.js, no build step |
 | `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
-| `game/radio/` | The music, made by `tools/music.py` |
+| `game/radio/` | The music, made by `tools/music.py` and, for the sung songs, `tools/voice/` |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
 | `tools/check/` | Test scripts: loading, routes, two players, touch, speed, memory |
 | `tools/map/` | Small tools for looking things up in the map data |
@@ -50,5 +50,7 @@ Overture removes old releases after a while. If the download fails, put a newer 
 ## Credits
 
 Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
+
+The singers on the radio are made by a computer from the open [AsoSoft recordings](https://github.com/AsoSoft/AsoSoft-TTS-Speech-Corpus-for-Central-Kurdish) of a real Kurdish voice (MIT licence, © 2022 AsoSoft; offered for research and non-commercial use). Tunes, words and playing are original. More in [tools/voice](tools/voice/README.md).
 
 Building heights, shop signs and many fronts are guessed. Landmarks are modelled from open outlines and written descriptions, so they are approximations.
