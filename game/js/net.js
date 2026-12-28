@@ -9,7 +9,7 @@ export async function webRoom() {
   if (!window.Peer) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../lib/peerjs.min.js', import.meta.url).href; s.onload = ok; s.onerror = no; document.head.append(s); });
   const uid = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''), ice = window.peerjs?.util?.defaultConfig, opt = { debug: 0, ...(ice ? { config: { ...ice, iceServers: [...ice.iceServers, { urls: 'stun:stun.cloudflare.com:3478' }] } } : {}), ...(window.__net || {}) }; // tests bring a meeting service of their own
   const R = { place: null, waiting: 0, change: () => { } }, links = new Map(), calls = new Map(), folk = new Map(), watchers = new Map(), due = {}, tries = {};
-  let P = null, seat = 0, spot = 0, gen = 0, seq = 0, mine = {}, eye = null, roster = [], blind = new Set(), free = new Set(), own = 0, dead = 0, shown = '', shownAt = 0, lookAt = 0, again = 0, back = 1500, grabbing = false, heard = false, vain = 0, hid = 0, seen = '', poke = () => { }, told = '', toldAt = 0, beat = 0;
+  let P = null, seat = 0, spot = 0, gen = 0, seq = 0, mine = {}, eye = null, roster = [], blind = new Set(), free = new Set(), own = 0, dead = 0, shown = '', shownAt = 0, lookAt = 0, again = 0, back = 1500, grabbing = false, heard = false, vain = 0, hid = 0, looks = 0, asking = false, seen = '', poke = () => { }, told = '', toldAt = 0, beat = 0;
   const say = (c, m) => { try { if (c.open) c.send(m); } catch { } }, close = c => { try { c.close(); } catch { } }, kill = p => { try { p?.destroy(); } catch { } };
 
   // ---- names at the meeting service
@@ -63,13 +63,13 @@ export async function webRoom() {
   }
   async function climb(g) { // move up as those ahead get in
     let quick = 8; while (g === gen && R.place > 0) {
-      if (spot > 1) { await Promise.race([new Promise(r => { poke = r; }), wait(quick-- > 0 ? 600 : 3000 + Math.random() * 2000)]); poke = () => { }; await wait(200); if (g !== gen) return; let p = null; try { p = await claim(lineName(spot - 1)); } catch { } if (g !== gen) return kill(p); if (!p) continue; spot--; use(p); lookAt = 0; if (spot === 1 && await grab(g)) return; if (g !== gen) return; R.place = spot; R.change(); }
+      if (spot > 1) { await Promise.race([new Promise(r => { poke = r; }), wait(quick-- > 0 ? 600 : 3000 + Math.random() * 2000)]); poke = () => { }; await wait(200); if (g !== gen) return; let p = null; try { p = await claim(lineName(spot - 1)); } catch { } if (g !== gen) return kill(p); if (!p) continue; spot--; use(p); lookAt = 0; if (spot === 1 && await grab(g)) return; if (g !== gen) return; R.place = spot; R.change(); step(); }
       else { await Promise.race([new Promise(r => { poke = r; }), wait(9000)]); poke = () => { }; await wait(60); if (g !== gen || await grab(g)) return; }
     }
   }
   R.enter = async () => {
     if (R.place !== null) return; const g = ++gen; R.place = -1; vain = 0; R.change();
-    try { for (let n = 1; n <= LINE; n++) { const p = await claim(lineName(n)); if (g !== gen) return kill(p); if (!p) continue; spot = n; use(p); lookAt = 0; if (n === 1 && await grab(g)) return; if (g !== gen) return; R.place = n; R.change(); climb(g); return; } } catch { } if (g !== gen) return; R.place = null; R.change();
+    try { for (let n = 1; n <= LINE; n++) { const p = await claim(lineName(n)); if (g !== gen) return kill(p); if (!p) continue; spot = n; use(p); lookAt = 0; if (n === 1 && await grab(g)) return; if (g !== gen) return; R.place = n; R.change(); lookAt = 0; step(); climb(g); return; } } catch { } if (g !== gen) return; R.place = null; R.change();
   };
   function clear() { gen++; seat = spot = 0; mine.drive = undefined; links.clear(); folk.clear(); watchers.clear(); R.waiting = own = 0; R.place = null; roster = []; heard = false; free.clear(); lookAt = now() + 800; }
   R.leave = quick => { if (R.place === null) return; if (R.place === 0) { spread(['x', uid]); for (const c of watchers.keys()) say(c, ['x']); } const old = P; P = null; clear(); if (quick) kill(old); else setTimeout(() => kill(old), 150); R.change(); };
@@ -83,9 +83,9 @@ export async function webRoom() {
       for (const e of folk.values()) for (const n of e.near) if (n !== seat && due[n] === Infinity) due[n] = t + 2500; for (let n = 1; n <= SEATS; n++) if (n !== seat && !links.get(n)?.open && t >= due[n]) call(n);
       if (t - beat > 1900) { beat = t; spread(all()); } for (const [id, e] of folk) if (t - e.heard > (links.get(e.seat)?.open ? 100000 : 9000)) folk.delete(id); count();
       const r = names(), k = JSON.stringify(r) + R.waiting; if (k !== told || t - toldAt > 6000) { if (k !== told) R.change(); told = k; toldAt = t; for (const c of watchers.keys()) say(c, ['r', r, R.waiting]); }
-    } else if (!document.hidden && !eye?.open && !calls.size && t > lookAt) { lookAt = t + (R.place > 0 ? 5000 : dead ? 8000 : 12000) * (1 + Math.min(3, vain / 3)); if (P?.destroyed) P = null; if (!P) { if (R.place === null) claim(`${ROOM}-${uid}${gen}`).then(p => { if (R.place === null && !P && p) { use(p); lookAt = 0; step(); } else kill(p); }, () => { }); } else for (let n = 1; n <= SEATS; n++) { due[n] = 0; call(n); } }
+    } else if (!document.hidden && !eye?.open && !calls.size && t > lookAt) { lookAt = t + (R.place > 0 || looks++ < 12 ? 5000 : 15000) * (1 + Math.min(3, vain / 3)); if (P?.destroyed) P = null; if (!P) { if (R.place === null && !asking) { asking = true; claim(`${ROOM}-${uid}${gen}`).then(p => { asking = false; if (R.place === null && !P && p) { use(p); lookAt = 0; step(); } else kill(p); }, () => { asking = false; }); } } else for (let n = 1; n <= SEATS; n++) { due[n] = 0; call(n); } }
   }
-  setInterval(step, 1000); setTimeout(step, 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) { again = 0; back = 1500; step(); } }); addEventListener('pagehide', () => R.leave(true)); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  setInterval(step, 1000); setTimeout(step, 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) { again = lookAt = looks = 0; back = 1500; step(); } }); addEventListener('pagehide', () => R.leave(true)); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   const self = { peer: uid, get presence() { return mine; }, sameTab: true, isMe: true, kind: 'viewer', guest: false };
   R.presence = async patch => { for (const k in patch) if (patch[k] == null) delete mine[k]; else mine[k] = patch[k]; mine = { ...mine }; seq++; if (R.place === 0) spread(['p', uid, seat, seq, patch, near()]); };
   R.peers = () => [self, ...[...folk.values()].filter(e => e.q).map(e => e.q)]; R.connected = () => R.place === 0 || !!(P && P.open && !P.disconnected); R.drivers = () => R.place === 0 ? names() : roster.length >= blind.size ? roster : [...blind].sort().map(n => [n, '', '#8fa6c4']); R.known = () => R.place === 0 || heard || free.size + blind.size >= SEATS; R.blind = () => R.place === 0 ? [...blind].filter(n => n !== seat && ![...folk.values()].some(e => e.seat === n)).length : 0; R.dead = () => R.place !== 0 && dead > 0; R.web = true; R.debug = () => ({ seat, spot, place: R.place, links: near(), folk: [...folk.values()].map(e => e.seat), waiting: R.waiting, roster, calls: [...calls.keys()], id: P?.id });

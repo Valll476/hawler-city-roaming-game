@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // normal autoplay rules, as on a phone
-  const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => console.log('PAGEERROR', e.stack.slice(0, 500))); p.on('console', m => m.type() === 'error' && console.log('[e]', m.text().slice(0, 300)));
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await c.route('https://upload.wikimedia.org/**', r => r.abort()); p.on('pageerror', e => console.log('PAGEERROR', e.stack.slice(0, 500))); p.on('console', m => m.type() === 'error' && console.log('[e]', m.text().slice(0, 300)));
   await p.addInitScript(() => { const A = window.Audio; window.Audio = function (...a) { const e = new A(...a); window.__el = e; return e; }; });
   await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => document.body.dataset.mode === 'title', null, { timeout: 60000 });
   await p.evaluate(() => { __game.S.dry = true; __game.set('traffic', 'off', true); }); const el = () => p.evaluate(() => ({ t: +__el.currentTime.toFixed(1), paused: __el.paused, dur: __el.duration | 0, err: __el.error?.message, on: document.body.dataset.radio, name: document.getElementById('rEn').textContent }));
