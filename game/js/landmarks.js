@@ -12,13 +12,15 @@ import civic from './lm-civic.js';
 import culture from './lm-culture.js';
 import campus from './lm-campus.js';
 import service from './lm-service.js';
+import fair from './lm-fair.js';
 
 const sites = [], busy = [];
 export const tall = {}; // name of a place -> how high its label floats
 // x, z, reach in metres, and the builder: function*(kit, site) which may yield, add(mesh), and set site.tick(time, dt)
 function site(x, z, r, make, name, h) { const s = { x, z, r, make, g: null }; s.add = m => { s.g.add(m); return m; }; s.thin = () => s.k2 ||= new Kit(); /* thin: wires and lines too fine to cast a shadow */ sites.push(s); if (name) tall[name] = h; return s; }
 
-export function initLandmarks() { initKit(); for (const f of [centre, towers, parks, babel, grand, civic, culture, campus, service]) f(site); return sites; }
+export const makers = [centre, towers, parks, babel, grand, civic, culture, campus, service, fair];
+export function initLandmarks() { initKit(); for (const f of makers) f(site); return sites; }
 function drop(s) { s.g.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); scene.remove(s.g); s.g = s.k = s.k2 = s.job = s.tick = null; s.done = false; const i = busy.indexOf(s); if (i >= 0) busy.splice(i, 1); }
 export function stepLandmarks(x, z, R, dt, budget = 3) {
   const t = U.uTime.value;

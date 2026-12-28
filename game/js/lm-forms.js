@@ -3,7 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import O from './shapes.js';
 import { flagAt, inst, propGeo, pbox, mats } from './world.js';
 import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, LAWN, WATER, GLOW, CHASE, FLOOD, grow, curve, bounds, inside, rnd } from './kit.js';
-import { local, sides, teeth, plate, archLine, CROWN } from './lm-grand.js';
+import { local, sides, teeth, plate, archLine, CROWN, sheet } from './lm-grand.js';
 import { machines } from './lm-towers.js';
 
 export const B = O.b, WHITE = C('#f1ece0'), DARK = C('#1c2329'), GRASS = C('#6f8f4a'), PAVE = C('#d3c8b2'), WOOD = C('#7a5534'), IRON = C('#2b3136');
@@ -57,6 +57,17 @@ export function hip(k, l, r, b, f, y, h, c, e = .8) { l -= e; r += e; b -= e; f 
 export function sawtooth(k, l, r, b, f, y, n, h = 2.6, c = C('#b9c0c4')) { const d = (f - b) / n; for (let i = 0; i < n; i++) { const v = b + i * d; k.face([[l, y + h, v], [l, y, v + d], [r, y, v + d], [r, y + h, v]], c, { k: 15, s: .95, H: 400, uv: [[0, 0], [0, d], [r - l, d], [r - l, 0]] }); k.face([[r, y + h, v], [r, y, v], [l, y, v], [l, y + h, v]], C('#86a3ae'), { k: GLASS, s: .1, H: 400 }); k.face([[r, y + h, v], [r, y, v + d], [r, y, v]], WHITE); k.face([[l, y + h, v], [l, y, v], [l, y, v + d]], WHITE); } }
 // a front garden: left, right, back and front edges, a paved way w to each side of m
 export function forecourt(k, l, r, b, f, o = {}) { const m = o.m ?? (l + r) / 2, w = o.w ?? 4, g = o.gap || 6.5; k.lid([[m - w, f], [m + w, f], [m + w, b], [m - w, b]], .07, o.c || PAVE); for (const [p, q] of [[l, m - w], [m + w, r]]) { if (q - p < 3) continue; const L = [[p, f - .6], [q, f - .6], [q, b + .6], [p, b + .6]]; lawn(k, L, .13); hedge(k, [L[0], L[1]], .6, .28); const n = Math.max(1, Math.round((q - p) / g)); for (let i = 0; i < n; i++) (i % 2 ? cypress : tree)(k, p + (q - p) * (i + .5) / n, (b + f) / 2 + (i % 2 ? -1 : 1) * (f - b) * .15, (o.h || 5) + (i % 3) * .5); } for (const e of [-1, 1]) lamp(k, m + e * (w - .4), f - .8, 3.4); }
+// go and stand before the long side of an outline, or the longest of the sides f picks; gives its outline and edges as seen from there
+export function stand(k, key, f) { const R = B[key], E = sides(R).filter(f || (() => true)).sort((a, b) => b.l - a.l)[0], m = i => { const q = R.map(p => p[i]); return (Math.min(...q) + Math.max(...q)) / 2; }, x = m(0), z = m(1), Q = local(R, x, z, E.a), u = Q.map(p => p[0]), v = Q.map(p => p[1]); k.at(x, 0, z, E.a); return { Q, a: E.a, x, z, l: Math.min(...u), r: Math.max(...u), b: Math.min(...v), f: Math.max(...v) }; }
+// an arched roof along u over v from b to f, with its two ends
+export function shell(k, l, r, b, f, y, h, c, o = {}) {
+  const m = (b + f) / 2, w = (f - b) / 2, n = o.n || 10, P = t => [m + (t * 2 - 1) * w, y + h * Math.max(0, Math.cos((t - .5) * Math.PI)) ** (o.p || .8)], arc = (u, z, C1) => k.tube(Array.from({ length: n + 1 }, (_, i) => { const q = P(i / n); return [u, q[1] + .08, q[0]]; }), z, C1, 5);
+  sheet(k, (i, j) => { const q = P(j); return [l + (r - l) * i, q[1], q[0]]; }, o.m || Math.max(4, Math.round((r - l) / 12)), n, c, o.o || { k: 15, s: .95, H: 400 }); for (const e of [-1, 1]) if (o.ends !== 0) sub(k, e > 0 ? r : l, 0, m, -e * Math.PI / 2, q => q.face(Array.from({ length: n + 1 }, (_, i) => [(1 - i / n * 2) * w, P(i / n)[1], .01]), o.e || c, o.eo)); if (o.rim) for (const u of [l, r]) arc(u, o.t || .3, o.rim); if (o.rib) for (let u = l + o.gap; u < r - 1; u += o.gap) arc(u, .16, o.rib); return P;
+}
+// a striped awning on a wall that faces you
+export function awning(k, u, v, w, y, d, c, n = 6) { for (let i = 0; i < n; i++) { const a = u - w + i / n * w * 2, b = a + w * 2 / n, q = i % 2 ? WHITE : c; k.face([[a, y - d * .42, v + d], [b, y - d * .42, v + d], [b, y, v], [a, y, v]], q, FLOOD); k.face([[a, y - d * .42 - .3, v + d], [b, y - d * .42 - .3, v + d], [b, y - d * .42, v + d], [a, y - d * .42, v + d]], q, FLOOD); } }
+// a sunshade over a small table
+export const parasol = (k, u, y, v, c, r = 1.5) => { k.turn(u, y, v, [[.06, 0], [.06, 2.2]], WHITE, 5); k.turn(u, y + 2.05, v, [[r, 0], [r, .1], [.04, .72]], c, 8, FLOOD); k.turn(u, y, v, [[.5, .68], [.5, .74], [.01, .74]], WHITE, 8); };
 // a row of little posts under a rail round a roof
 export function balustrade(k, R, y, c = WHITE, h = .95, gap = 1.3, d = -.25) { for (const e of sides(R)) { if (e.l < 1.5) continue; const n = Math.max(1, Math.round(e.l / gap)); for (let i = 0; i <= n; i++) { const [u, v] = e.at(i / n, d); k.box(u, y, v, .13, .13, h - .15, c, e.a, FLOOD); } const [u, v] = e.at(.5, d); k.box(u, y + h - .17, v, e.l / 2, .2, .17, c, e.a, FLOOD); } }
 // a frame standing on the side of an outline nearest to a spot, t along it and d in front of it, turned to face outwards

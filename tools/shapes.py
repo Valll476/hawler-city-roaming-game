@@ -38,9 +38,17 @@ for k, (x, z, *big) in dict(
     ci1=(-3928, 2002, 1), ci2=(-3840, 2149), ci3=(-3862, 2192), ci4=(-3895, 2213), ci5=(-3924, 2136), ci6=(-3884, 2132), lf1=(-4878, 2438), lf2=(-4817, 2426), lf3=(-4974, 2271), lf4=(-4940, 2259), lf5=(-4914, 2251), lf6=(-4888, 2244), lf7=(-4863, 2234),
     rz1=(2777, 23, 1), rz2=(2782, 137), rz3=(2700, -40, 1), ra1=(2356, -3030, 1), ra2=(2364, -3079, 1), ra3=(2320, -3025, 1), na1=(171, 2991), ter=(3468, -1602), bag=(277, 3701), kir=(9777, 3907, 1), la1=(4545, 1171), la2=(4517, 1302), la3=(4571, 1054), sky=(55, -3683),
     eq1=(8465, -10169), eq2=(8479, -10101), eq3=(8495, -10085), eq4=(8512, -10115), eq5=(8583, -10171), eq6=(8563, -10136), eq7=(8475, -10048), eq8=(8438, -9985), fa1=(-2223, 445), fa2=(-2204, 438), fa3=(-2186, 431), fa4=(-2166, 424), fa5=(-2141, 427), fa6=(-2118, 419),
-    ea1=(68, -4679), ea2=(77, -4570), ea3=(211, -4775), ea4=(149, -4673), ea5=(150, -4581), ea6=(216, -4658), ea7=(207, -4704), ea8=(194, -4570), ea9=(220, -4574), eaa=(223, -4609), eab=(198, -4633)).items():
+    ea1=(68, -4679), ea2=(77, -4570), ea3=(211, -4775), ea4=(149, -4673), ea5=(150, -4581), ea6=(216, -4658), ea7=(207, -4704), ea8=(194, -4570), ea9=(220, -4574), eaa=(223, -4609), eab=(198, -4633), eac=(198, -4606), fa7=(-2196, 511, 1), fa8=(-2172, 495), fa9=(-2144, 487), faa=(-2138, 506), fab=(-2123, 524), fac=(-2102, 498), la4=(4558, 1117), la5=(4531, 1227)).items():
     g = at(x, z, *big); O['b'][k] = ring(g); O['hide'].append(mid(g))
 O['hide'].append(mid(at(-1396, -4831))) # the bell tower of Mar Elia
+# the little kiosks of Erbil Avenue: middle, turn, half sizes
+def turned(g):
+    q = list(g.minimum_rotated_rectangle.exterior.coords); a, b, c = q[0], q[1], q[2]; l, m = math.dist(a, b), math.dist(b, c)
+    if l < m: a, b, l, m = b, c, m, l
+    t = math.atan2(b[1] - a[1], b[0] - a[0]); t += math.pi if t <= -math.pi / 2 else -math.pi if t > math.pi / 2 else 0
+    return [r1(g.centroid.x), r1(g.centroid.y), round(t, 2), r1(l / 2), r1(m / 2)]
+ave = box(15, -4800, 262, -4540); kiosks = [g for g in near(ave) if ave.contains(g) and g.area < 75]; O['kio'] = [turned(g) for g in kiosks]; O['hide'] += [mid(g) for g in kiosks]
+O['race'] = ring(max((r[3] for r in rows if r[1] == 'track' and r[3].geom_type == 'Polygon' and r[3].centroid.distance(Point(8200, -9880)) < 300), key=lambda g: g.area), 1.5)
 O['open'] = [mid(at(-11, -170))] # gates over a street: drawn by hand, and cars pass through
 O['b']['cas'] = ring(next(r[3] for r in rows if r[1] == 'theme_park' and 'Virtual Castle' in r[2]), .4)
 # a mall drawn as one outline often has its towers drawn on top: leave those out of the hidden list only when they are not ours

@@ -62,9 +62,10 @@ function buildAreas() {
   const G = new Geo({ p: 3, n: 3, c: 3, aK: 1 }), rows = city.areasText.split('\n'); city.areasText = null; world.parks = []; world.lots = []; world.bare = [];
   const read = s => { const q = s.split(' '), o = []; let x = 0, y = 0; for (let i = 0; i < q.length; i += 2) { x += +q[i]; y += +q[i + 1]; o.push(new T.Vector2(x / 10, y / 10)); } return o; };
   for (let r = 1; r < rows.length; r++) {
-    const i = rows[r].indexOf(','), k = +rows[r].slice(0, i), rings = rows[r].slice(i + 1).split('|').map(read), base = G.n, c = AC[k];
+    const i = rows[r].indexOf(','), rings = rows[r].slice(i + 1).split('|').map(read), base = G.n; let k = +rows[r].slice(0, i); if (k === 8 && Math.abs(T.ShapeUtils.area(rings[0])) > 6e4) k = 5; /* a riding ground, not a pitch */ const c = AC[k];
     if (rings[0].length < 3) continue;
     const h = rnd(r)(), col = [c.r * (.93 + h * .14), c.g * (.95 + h * .1), c.b * (.93 + h * .14)];
+    if (k === 9 && SHAPES.race?.some(p => Math.hypot(p[0] - rings[0][0].x, p[1] + rings[0][0].y) < 60)) continue; // the racecourse, drawn by hand
     if (k === 9 && Math.abs(T.ShapeUtils.area(rings[0])) > 22000) { // a running path round a park: only the strip itself is red
       const R = rings[0]; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length], l = Math.hypot(q.x - p.x, q.y - p.y); if (l < .1) continue; const ux = (q.x - p.x) / l * 2.6, uy = (q.y - p.y) / l * 2.6, v = G.n; for (const [s, a, b] of [[p, -1, 1], [p, -1, -1], [q, 1, -1], [q, 1, 1]]) G.v({ p: [s.x + ux * a * .6 - uy * b, .03, -(s.y + uy * a * .6 + ux * b)], n: UP, c: col, aK: [k] }); G.quad(v, v + 1, v + 2, v + 3); }
       clear(R.map(p => [p.x, -p.y]), 4); continue;
