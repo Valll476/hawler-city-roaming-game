@@ -12,7 +12,7 @@ A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer
 - 92 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
 - look around by dragging the picture, from the rooftops down to the street, with the real mountains on the horizon
-- a car radio with songs sung in Kurdish, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
+- a car radio with live Kurdish stations, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
 - keyboard, gamepad, or one thumb on a phone
 - six people drive together and see each other on the map; a seventh waits in line, watching them, until someone leaves
 
@@ -51,7 +51,8 @@ Then go to http://localhost:8123. After changing something in `game/js`, run `py
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
 | `game/js/meet.js`, `game/js/seats.js`, `game/js/friends.js` | The connection between the players, the places and the line, and the other players' cars |
-| `game/radio/` | The music, made by `tools/music.py` and, for the sung songs, `tools/voice/` |
+| `game/radio/` | The instrumental music, made by `tools/music.py` |
+| `game/js/live.js` | The live Kurdish stations; add or change one here |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
 | `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `seats.js` and `play4.js` need the npm packages `aedes` and `ws`, a message service to run locally |
 | `tools/map/` | Small tools for looking things up in the map data |
@@ -78,7 +79,7 @@ The mountains on the horizon are computed by `tools/horizon.py` from open elevat
 
 Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
 
-The singers on the radio are made by a computer from the open [AsoSoft recordings](https://github.com/AsoSoft/AsoSoft-TTS-Speech-Corpus-for-Central-Kurdish) of a real Kurdish voice (MIT licence, © 2022 AsoSoft; offered for research and non-commercial use). Tunes, words and playing are original. More in [tools/voice](tools/voice/README.md).
+The live stations belong to their makers. The game only plays the streams they send out themselves; nothing is recorded or copied.
 
 The Hasan Zirak station plays three recordings that are marked public domain on Wikimedia Commons, straight from there: [Kûř dellê feleka](https://commons.wikimedia.org/wiki/File:K%C3%BB%C5%99_dell%C3%AA_feleka_-_Hesen_Z%C3%AErek.ogg), [Şerte fiřê bidem](https://commons.wikimedia.org/wiki/File:%C5%9Eerte_fi%C5%99%C3%AA_bidem_bed_u_bedfe%C5%99%C3%AE_-_Hesen_Z%C3%AErek.ogg) and [شەو](https://commons.wikimedia.org/wiki/File:%D8%B4%DB%95%D9%88_-_%D8%AD%DB%95%D8%B3%DB%95%D9%86_%D8%B2%DB%8C%D8%B1%DB%95%DA%A9.ogg). It is left out when the game runs inside Claude, where a page may not load from other sites.
 

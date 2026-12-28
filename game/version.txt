@@ -1,4 +1,4 @@
-a656d9a90e
+7d2995691f
 js/version.js
 js/audio.js
 js/cars.js
@@ -8,6 +8,7 @@ js/facts.js
 js/friends.js
 js/kit.js
 js/landmarks.js
+js/live.js
 js/lm-babel.js
 js/lm-bridges.js
 js/lm-campus.js
