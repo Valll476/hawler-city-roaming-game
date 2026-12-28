@@ -91,7 +91,7 @@ export class Kit extends Geo {
   }
   // a tube along a path of [u, y, v]; r and c may be functions of the place along it (0 to 1).  o: closed, a0 / a1 for an open channel, f flag
   tube(P, r, c, seg = 6, o = {}) {
-    const n = P.length, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, b = this.n, S = [1, 0, 0], rf = typeof r === 'function', cf = typeof c === 'function', F = o.f ?? -1, rows = o.closed ? n + 1 : n;
+    const n = P.length, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, b = this.n, S = [1, 0, 0], rf = typeof r === 'function', cf = typeof c === 'function', F = o.f?.H ?? o.f ?? -1, rows = o.closed ? n + 1 : n;
     for (let i = 0; i < rows; i++) {
       const p = P[i % n], q = P[o.closed ? (i + n - 1) % n : Math.max(0, i - 1)], e = P[o.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]; let tx = e[0] - q[0], ty = e[1] - q[1], tz = e[2] - q[2]; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
       if (o.S) { S[0] = o.S[i % n][0]; S[1] = o.S[i % n][1]; S[2] = o.S[i % n][2]; } else if (Math.hypot(tx, tz) > .06) { const h = Math.hypot(tx, tz); S[0] = tz / h; S[1] = 0; S[2] = -tx / h; } const ux = ty * S[2] - tz * S[1], uy = tz * S[0] - tx * S[2], uz = tx * S[1] - ty * S[0]; // side and up of the path

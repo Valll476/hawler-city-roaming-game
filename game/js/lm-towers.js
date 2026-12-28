@@ -28,6 +28,18 @@ function* empire(k) {
   for (const [n, h] of [['em2', 118], ['em3', 100], ['em4', 100], ['em5', 118]]) { const R = B[n], h2 = tallOf(h); k.prism(R, 0, 5.4, SAND, { k: SHOPS, s: .3, H: 5.4, bay: 5.2 }); const I = grow(R, -.7); k.ring(I, 5.4, h2, n < 'em4' ? C('#7fa6b4') : C('#6d93a3'), { k: GLASS, s: .2, H: 400 }).lid(I, h2 - .7, C('#94908a')); k.slabs(I, 5.4, h2 - 1, 6.8, .75, .55, WHITE, FLOOD); k.slabs(I, h2 - .2, h2 - .2, 1, .9, 1.1, WHITE, FLOOD);
     const L = [0, 1].map(j => edge(R, R.map((_, i) => i).sort((x, y) => edge(R, y).l - edge(R, x).l)[j])); for (const e of L) if (e.l < 24) for (const t of [.06, .94]) k.box(e.p[0] + (e.q[0] - e.p[0]) * t, 5, e.p[1] + (e.q[1] - e.p[1]) * t, .8, .8, h2 - 3.6, WHITE, e.a, FLOOD); machines(k, grow(R, -3), h2 - .7, 5, h); const [x, z] = mid(R); beacon(k, x, h2 - .7, z, 6); yield; }
 }
+// ---------------------------------------------------------------- Empire Diamond: three towers of true height under a net of diamonds
+function* diamond(k, s) {
+  const G = C('#6b96ad'), S = C('#e8e1d2'); let i = 0; for (const [n, h] of [['dm1', 85], ['dm2', 92], ['dm3', 85]]) {
+    const R = B[n], H = tallOf(h), y0 = 5.8, m = Math.round((H - y0) / 7), t = (H - y0) / m; k.ring(R, 0, y0, SAND, { k: SHOPS, s: .4 + i * .13, H: y0, bay: 4.4 }).slabs(R, y0 - .4, y0 - .4, 1, 1.1, .5, WHITE, FLOOD); k.ring(R, y0, H, G, { k: GLASS, s: .42 + i * .1, H: 400 }).lid(R, H - .8, C('#94908a')); k.slabs(R, y0 + t, H - 1, t, .22, .3, S, FLOOD); yield;
+    for (let j = 0; j < R.length; j++) { // each long side carries the net, each short one closes it
+      const e = edge(R, j), P = (f, y) => [e.p[0] + (e.q[0] - e.p[0]) * f + e.nx * .16, y, e.p[1] + (e.q[1] - e.p[1]) * f + e.nz * .16]; if (e.l < 3.6) continue; k.box(e.p[0] + e.nx * .1, y0, e.p[1] + e.nz * .1, .2, .2, H + 3 - y0, S, e.a, FLOOD); k.box(e.q[0] + e.nx * .1, y0, e.q[1] + e.nz * .1, .2, .2, H + 3 - y0, S, e.a, FLOOD);
+      for (let q = 0; q < m; q++) { const a = y0 + q * t, b = a + t; k.bar(P(0, a), P(1, b), .13, S, FLOOD); k.bar(P(1, a), P(0, b), .13, S, FLOOD); }
+    } yield;
+    k.slabs(R, H + 2.8, H + 2.8, 1, .35, .6, S, FLOOD); k.slabs(grow(R, -.3), H + 2.5, H + 2.5, 1, .1, .2, [1, .86, .58], GLOW); k.rim(grow(R, -.6), H - .8, 1.5, .5, WHITE); const [x, z] = mid(R); machines(k, grow(R, -5), H - .8, 6, 61 + i); k.box(x, H - .8, z, 3.4, 3, 3, SAND, longest(R).a); beacon(k, x, H + 2, z, 6); i++; yield;
+  }
+  k.at(-3906, 0, -1122, 1.72); k.box(0, 0, 0, 7.2, .5, 3.6, C('#d9ceb4'), 0, FLOOD); k.box(0, 3.6, 0, 7.5, .7, .2, WHITE, 0, FLOOD); k.sign('diam', 0, 1.95, .55, 12.4); for (const e of [-1, 1]) k.ball(e * 8.6, .5, .4, 1, .9, 1, C('#4f7a3a'), 0, 8); k.at(0, 0, 0);
+}
 // ---------------------------------------------------------------- homes in the sky
 export function* flats(k, list, h, tint, seed, opt = {}) {
   let i = 0; for (const n of list) {
@@ -90,7 +102,7 @@ function* gulan(k) {
 
 export default site => {
   const m = (n, H, sign, c, o) => { const R = B[n], [x, z, a, b] = bounds(R); site(x, z, Math.hypot(a, b), function* (k) { yield* mall(k, R, H, sign, C(c), o); }); };
-  site(-260, 1814, 40, e1, 'E1 Tower', 122); site(-3482, -868, 90, empire, 'Empire World', 100); site(-512, -2757, 80, quattro, 'Quattro Towers', 80); site(-2328, -1402, 65, london, 'London Towers', 96); site(-2754, 1008, 90, justice, 'Justice Tower', 90); site(-2990, -940, 50, marriott, 'Marriott Hotel', 88); site(201, 1103, 40, hotel, 'Erbil International Hotel', 50); site(-1179, -221, 45, parliament, 'Kurdistan Parliament', 36);
+  site(-260, 1814, 40, e1, 'E1 Tower', 122); site(-3482, -868, 90, empire, 'Empire World', 100); site(-3846, -1146, 92, diamond, 'Empire Diamond Towers', 72); site(-512, -2757, 80, quattro, 'Quattro Towers', 80); site(-2328, -1402, 65, london, 'London Towers', 96); site(-2754, 1008, 90, justice, 'Justice Tower', 90); site(-2990, -940, 50, marriott, 'Marriott Hotel', 88); site(201, 1103, 40, hotel, 'Erbil International Hotel', 50); site(-1179, -221, 45, parliament, 'Kurdistan Parliament', 36);
   { const [x, z, a, b] = bounds(B.gm); site(x, z, Math.hypot(a, b), gulan, 'Gulan Mall', 24); }
   m('fam', 14, 'family', '#e3dccd', { acc: C('#d3332a'), s: .3, w: 6.5, cross: [-70, 40], m: 44, dome: 12 }); m('maj', 15, 'majidi', '#dfe0dc', { acc: C('#1f5fb0'), s: .45, m: 18 }); m('gmj', 17, 'gmajidi', '#e6dbc2', { acc: C('#a57a24'), s: .7, w: 7, m: 30, dome: 13 }); m('roy', 16, 'royal', '#e4d8bd', { acc: C('#8c6a1f'), s: .15, m: 10 }); m('meg', 15, 'mega', '#dcd8d0', { acc: C('#d5541f'), s: .5, m: 12 }); m('tab', 14, 'tablo', '#e2ddd3', { acc: C('#6d3a96'), s: .65, m: 12 }); m('ank', 13, 'ankawa', '#dfd9ca', { acc: C('#1f7f5e'), s: .25, w: 4.5, m: 9 });
 };

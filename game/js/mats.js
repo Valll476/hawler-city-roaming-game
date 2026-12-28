@@ -49,13 +49,31 @@ const CUT = `
 `;
 
 // ---------------------------------------------------------------- ground & areas
+// what lies on open land when you look closely; it melts away with distance, long before it could flicker
+const WILD = `
+const vec2 SH=vec2(.62,-.5); // which way shadows fall on the ground
+vec3 wild(vec3 c,vec2 p,float dry){ float fw=fwidth(p.x)+fwidth(p.y), fd=1.-smoothstep(.10,.36,fw); if(fd<=0.) return c; float day=1.-uNight*.75;
+#ifndef LOW
+  { vec2 g=floor(p/46.); float a=h21(g+3.), t=a*6.28, o=(h21(g+9.)-.5)*20.; vec2 q=p-(g+.5)*46.; float u=dot(q,vec2(cos(t),sin(t))), v=dot(q,vec2(-sin(t),cos(t)))-o+sin(u*.09+a*9.)*2.2, w=min(abs(v-.75),abs(v+.75)); c*=1.-.13*step(.45,a)*smoothstep(.17,.05,w)*(1.-smoothstep(13.,21.,abs(u)))*(.55+.45*step(.4,fract(u*3.2)))*fd; } // where a car once turned
+#endif
+  { vec2 q=p*1.15, i=floor(q), r=fract(q)-.5; float a=h21(i), b=h21(i+17.3); r-=(vec2(b,fract(b*7.31))-.5)*.5; float s=.06+.16*fract(a*13.7)*b, on=step(.62,a); vec2 e=r*vec2(1.,1.+.6*b); c*=1.-.3*on*day*fd*(1.-smoothstep(s*.7,s*1.25,length(e-SH*s*.9))); c=mix(c,mix(vec3(.60,.55,.46),vec3(.44,.41,.36),fract(a*31.))*(.92-.5*dot(e,SH)/s),on*fd*(1.-smoothstep(s*.8,s,length(e)))); } // stones
+  { float pa=smoothstep(.42,.72,vn(p*.075+11.)*.6+vn(p*.23+31.)*.4); pa*=pa; vec2 q=p*.62, i=floor(q), r=fract(q)-.5; float a=h21(i+5.), b=h21(i+31.); r-=(vec2(b,fract(b*9.13))-.5)*.36; float R=.13+.19*fract(a*57.7), on=step(a,(.025+.95*pa)*dry), d=length(r), an=atan(r.y,r.x), bl=R*(.42+.58*abs(sin(an*(3.5+floor(b*4.))+a*90.)))*(.74+.26*sin(an*3.+b*40.))*(.82+.36*fract(sin(floor(an*4.+a*9.)*12.99+a*78.)*43.7)); c*=1.-.24*on*day*fd*(1.-smoothstep(R*.35,R*.95,length(r-SH*R*.7))); c=mix(c,mix(vec3(.46,.45,.20),vec3(.76,.63,.34),b)*(.62+.66*d/R),on*fd*(1.-smoothstep(bl*.8,bl,d))); } // tufts of dry grass
+  return c; }
+vec3 turf(vec3 c,vec2 p,float wildness){ float fw=fwidth(p.x)+fwidth(p.y), fd=1.-smoothstep(.12,.42,fw), f2=1.-smoothstep(.03,.12,fw); if(fd<=0.) return c;
+  float m=vn(p*.9)*.5+vn(p*2.9+3.)*.5; c*=1.+(m-.5)*.62*fd; c=mix(c,c*vec3(1.16,1.05,.62),smoothstep(.56,.8,vn(p*.5+21.))*.5*fd);
+#ifndef LOW
+  if(f2>0.) c*=1.+(vn(vec2(dot(p,vec2(.8,.6))*13.,dot(p,vec2(-.6,.8))*3.))-.5)*.4*f2; // blades
+#endif
+  { vec2 q=p*.8, i=floor(q), r=fract(q)-.5; float a=h21(i+2.), b=h21(i+71.), pa=smoothstep(.48,.72,vn(p*.11+5.)); r-=(vec2(b,fract(b*5.77))-.5)*.7; float on=step(a,(.05+.5*pa)*wildness), d=length(r), k=fract(b*23.); vec3 w=k<.4?vec3(.93,.92,.86):k<.75?vec3(.95,.76,.16):vec3(.82,.16,.10); c*=1.-.3*on*fd*(1.-smoothstep(.06,.15,length(r-SH*.06))); c=mix(c,d<.03?vec3(.85,.62,.1):w,on*fd*(1.-smoothstep(.06,.09,d))); } // daisies and poppies
+  return c; }
+`;
 export function groundMat(areas) {
   const m = new T.MeshLambertMaterial({ vertexColors: areas, color: 0xffffff });
   m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = T.NotEqualStencilFunc; // leave a hole where an underpass opens
   if (areas) { m.depthWrite = false; m.depthTest = false; } // painted straight after the ground and before all else, so it can never sink into it from far away
   return patch(m, {
     vHead: areas ? 'attribute float aK;varying float vK;' : '', vMain: areas ? 'vK=aK;' : '',
-    fHead: areas ? SKY + 'varying float vK;vec3 mir=vec3(0.);' : '', fEmit: areas ? 'totalEmissiveRadiance+=mir;' : '',
+    fHead: WILD + (areas ? SKY + 'varying float vK;vec3 mir=vec3(0.);' : ''), fEmit: areas ? 'totalEmissiveRadiance+=mir;' : '',
     fColor: areas ? `
       vec2 p=vW.xz; float n=fb(p*.12), f=fb(p*.9); vec3 c=diffuseColor.rgb;
       if(vK<.5){ float a=floor(h21(floor(p/180.))*4.)*.7854; float s=sin(dot(p,vec2(cos(a),sin(a)))*2.1); c*=.93+.07*s; c=mix(c,c*vec3(1.06,.98,.8),n); }
@@ -65,10 +83,12 @@ export function groundMat(areas) {
       else if(abs(vK-14.)<.5){ c*=.42+.1*n+.04*f; c=mix(c,vec3(.62),.75*step(.965,fract(p.x/2.7))*step(.45,fract(p.y/11.))); }
       else if(abs(vK-11.)<.5){ vec2 q=abs(fract(p/1.6)-.5); c*=.93+.09*step(q.x,.47)*step(q.y,.47); c*=.94+.1*h21(floor(p/1.6)); }
       else c*=.84+.26*n+.12*f;
+      if(abs(vK-1.)<.5||abs(vK-4.)<.5||abs(vK-5.)<.5||abs(vK-7.)<.5||abs(vK-10.)<.5||abs(vK-13.)<.5) c=turf(c,p,abs(vK-7.)<.5?.3:abs(vK-5.)<.5?.75:1.);
+      else if(vK<.5||abs(vK-2.)<.5||abs(vK-3.)<.5||vK>15.5) c=wild(c,p,vK<.5?.35:.8);
       diffuseColor.rgb=c;` : `
       vec2 p=vW.xz; float n=fb(p*.017), f=fb(p*.35), g=vn(p*2.4);
-      vec3 c=mix(vec3(.56,.455,.325),vec3(.67,.575,.43),n); c=mix(c,vec3(.47,.44,.27),smoothstep(.55,.85,fb(p*.045+40.))*.55);
-      c*=.86+.2*f+.1*g; diffuseColor.rgb=c;`
+      vec3 c=mix(vec3(.56,.455,.325),vec3(.67,.575,.43),n); c=mix(c,vec3(.47,.44,.27),smoothstep(.55,.85,fb(p*.045+40.))*.55); { float e=fb(p*.15+60.), y=fb(p*.021+90.); c=mix(c,mix(vec3(.50,.46,.25),vec3(.66,.56,.33),g),smoothstep(.52,.66,e)*smoothstep(.35,.6,y)*.5); c*=1.-.10*smoothstep(.6,.72,1.-e); }
+      c*=.86+.2*f+.1*g; diffuseColor.rgb=wild(c,p,1.);`
   }, 'gnd' + (areas ? 1 : 0));
 }
 export function moundMat() {

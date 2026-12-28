@@ -24,6 +24,7 @@ export const LOOK = {
   'Marriott Hotel': [48, 82, .8, 'A hotel tower of 28 floors beside Empire World.'],
   'Divan Hotel': [62, 68, 4.55, 'Opened in 2012 on Gulan Street, with 24 floors facing Sami Abdulrahman Park.', -2862, -652], 'Erbil Rotana': [38, 44, 4.3, 'Opened in January 2011, the first Rotana hotel in Kurdistan.', -3162, 393],
   'Justice Tower': [70, 82, .7, 'A tower of 40 floors and 130 m, with a band of light at the top.', -2754, 1008],
+  'Empire Diamond Towers': [66, 40, 1.25, 'Three round-sided towers of homes, with 23, 25 and 23 floors.', -3850, -1140, .32],
   'Quattro Towers': [74, 82, .7, 'Four joined towers of homes, 29 floors and 116 m tall.'], 'London Towers': [58, 102, .7, 'Tall towers of homes on Gulan Street, across from Naz City.'], 'Gulan Mall': [84, 98, .7, 'Opened in March 2023 on Gulan Street, together with the Hyatt Regency hotel.'],
   'Erbil International Hotel': [40, 46, .7, 'Many people still call it the Sheraton.'],
   'Franso Hariri Stadium': [84, 24, 1.05, 'Home of Erbil SC, with more than 25,000 seats and a running track.', 224, 2073],

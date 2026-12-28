@@ -5,7 +5,7 @@ import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, PANELS, SHOPS, TILE
 import { pools, palm, shades } from './lm-fun.js';
 import { rect, local, sides, teeth, CROWN, ZIG, cupola, eyes, archLine } from './lm-grand.js';
 import { machines } from './lm-towers.js';
-import { B, WHITE, GRASS, WOOD, IRON, sub, put, dress, column, portico, iwan, vault, balustrade, onSide, kilim, hung, laid, tree, cypress, hedge, lawn, bed, pond, lamp, bench, flag, folk, mingle } from './lm-forms.js';
+import { B, WHITE, GRASS, WOOD, IRON, sub, put, dress, column, portico, iwan, vault, balustrade, onSide, kilim, hung, laid, tree, cypress, hedge, lawn, bed, pond, lamp, bench, flag, folk, mingle, awning } from './lm-forms.js';
 
 // ---------------------------------------------------------------- the Governorate: a pale stone palace behind a columned porch
 function* governorate(k, s) {
@@ -66,7 +66,20 @@ function* ahmadiya(k, s) {
   pools(s, [[X, Z, 9]]);
 }
 
+// ---------------------------------------------------------------- rows of small shops across from Nishtiman, under pointed arches of brick
+function* row(k, s, R, seed) {
+  const H = 6, B0 = C('#c9a06c'), D = C('#a87f50'), r = rnd(seed), n = R.length, CL = ['#b8332a', '#2f7d4a', '#1f6fa8', '#c98a1c', '#7a3a6c'].map(C), G = []; k.lit = .4; k.at(0, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const p = R[i], q = R[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]), m = l < 3.6 ? 0 : Math.max(1, Math.round(l / 4.4)), w = l / (m || 1), a = Math.atan2(q[1] - p[1], q[0] - p[0]); if (!m) { k.face([[p[0], H, p[1]], [p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], H, q[1]]], B0, { k: BRICK, s: .3, H: 30 }); continue; }
+    for (let j = 0; j < m; j++) { const at = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f], A = at(j / m), E = at((j + 1) / m), M = at((j + .5) / m), o = Math.min(w / 2 - .5, 1.65);
+      k.arch(A, E, o, 0, 2.6, 1.75, H, 1.1, B0, { k: BRICK, s: .3, H: 30, u: j * w }, mul(D, .82)); k.fill(A, E, o, 0, 2.6, 1.75, 1.1, mul(D, .8), { k: SHOPS, s: (seed * .17 + j * .23) % 1, H: 5.4 }); k.at(M[0], 0, M[1], a); if (r() < .62) { awning(k, 0, -.1, o * .98, 3.2, 1.9, CL[(r() * 5) | 0], 4); if (r() < .7) { const c = [C('#d8842a'), C('#7aa03a'), C('#b8332a'), C('#e8d9a8')]; for (let u = -1; u < 2; u++) { k.box(u * .85, 0, .75, .38, .5, .55, WOOD); k.ball(u * .85, .58, .75, .36, .2, .46, c[(r() * 4) | 0], 0, 6); } } } if (r() < .3) G.push([...put(k, (r() - .5) * 2, 2.2), a + Math.PI * r()]); k.at(0, 0, 0); }
+    for (let f = .55; f < l - .3; f += 1.5) k.box(p[0] + (q[0] - p[0]) * f / l, H + .2, p[1] + (q[1] - p[1]) * f / l, .42, .2, .62, mul(B0, 1.06), a, FLOOD); yield;
+  }
+  k.slabs(R, H - .15, H - .15, 1, .22, .4, mul(B0, 1.12), FLOOD).lid(R, H - .5, C('#b9ab90')); machines(k, grow(R, -2), H - .5, 9, seed); if (G.length) folk(s, G);
+}
+
 export default site => {
   site(-330, -106, 44, governorate, 'Erbil Governorate', 27); site(310, 470, 175, nishtiman, 'Nishtiman Bazaar', 22); site(440, 690, 250, downtown, 'Downtown Erbil', 23); site(29.7, -21.3, 16, hammam, 'Citadel Hammam', 12); site(83.5, 114.4, 22, textile, 'Kurdish Textile Museum', 14); site(-11, -170, 14, ahmadiya, 'Ahmadiya Gate', 16);
+  [['nr1', 226, 405, 88], ['nr2', 341, 373, 26], ['nr3', 340, 388, 34]].forEach(([n, x, z, r], i) => { site(x, z, r, function* (k, s) { yield* row(k, s, B[n], i + 3); }); clear(grow(B[n], 2.2)); });
   clear(grow(B.gov, 13)); clear(grow(B.nsh, 5)); for (const d of [B.d1, B.d2, B.d3, B.d4, B.d6, B.d7, B.d8, B.d9]) clear(grow(d, 3)); clear(oval(-11, -170, 10, 7, 12)); for (const e of [-1, 1]) solid(oval(-11 + Math.cos(2.78) * 6.2 * e, -170 + Math.sin(2.78) * 6.2 * e, 2.3, 2.3, 8), 11);
 };
