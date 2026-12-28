@@ -7,9 +7,9 @@ const B = O.b, WHITE = C('#e9e7e1'), SAND = C('#d9c9a8'), GREY = C('#8f969b'), D
 const edge = (R, i) => { const p = R[i], q = R[(i + 1) % R.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), a = Math.atan2(q[1] - p[1], q[0] - p[0]); return { p, q, l, a, x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2, nx: -Math.sin(a), nz: Math.cos(a) }; };
 // the long side that looks at the biggest road
 function front(R, not) { const m = longest(R).l; let b = null, s = 1e9; for (let i = 0; i < R.length; i++) { const e = edge(R, i); if (e.l < m * .42 || i === not) continue; const N = nearest(e.x + e.nx * 6, e.z + e.nz * 6, 90, q => city.street[q] && city.cls[q] <= 4), d = (N.e >= 0 ? N.d + city.cls[N.e] * 6 : 140) - e.l * .15; if (d < s) { s = d; b = e; b.i = i; } } return b; }
-const plant = (k, x, y, z, s = 1) => { k.box(x, y, z, .7 * s, .7 * s, .5, SAND); k.ball(x, y + .5 + .9 * s, z, .85 * s, 1.0 * s, .85 * s, C('#567a38')); };
-function machines(k, R, y, n, seed) { const r = rnd(seed), [cx, cz, hx, hz] = bounds(R), a = longest(R).a; for (let i = 0, t = 0; i < n && t < n * 6; t++) { const x = cx + (r() * 2 - 1) * hx * .75, z = cz + (r() * 2 - 1) * hz * .75; if (!inside(R, x, z) || !inside(R, x + 3, z) || !inside(R, x - 3, z) || !inside(R, x, z + 3) || !inside(R, x, z - 3)) continue; const q = r(); if (q < .7) k.box(x, y, z, 1 + r() * 1.6, .8 + r(), .9 + r() * 1.3, mul(GREY, .9 + r() * .4), a); else k.turn(x, y, z, [[1.2, 0], [1.2, 1.6], [.9, 1.65], [.85, 1.2]], mul(GREY, 1.1), 12); i++; } }
-const beacon = (k, x, y, z, h = 7) => { k.turn(x, y, z, [[.32, 0], [.14, h * .7], [.06, h]], C('#b8473c'), 5); k.ball(x, y + h, z, .3, .3, .3, [1, .1, .06], GLOW, 6); };
+export const plant = (k, x, y, z, s = 1) => { k.box(x, y, z, .7 * s, .7 * s, .5, SAND); k.ball(x, y + .5 + .9 * s, z, .85 * s, 1.0 * s, .85 * s, C('#567a38')); };
+export function machines(k, R, y, n, seed) { const r = rnd(seed), [cx, cz, hx, hz] = bounds(R), a = longest(R).a; for (let i = 0, t = 0; i < n && t < n * 6; t++) { const x = cx + (r() * 2 - 1) * hx * .75, z = cz + (r() * 2 - 1) * hz * .75; if (!inside(R, x, z) || !inside(R, x + 3, z) || !inside(R, x - 3, z) || !inside(R, x, z + 3) || !inside(R, x, z - 3)) continue; const q = r(); if (q < .7) k.box(x, y, z, 1 + r() * 1.6, .8 + r(), .9 + r() * 1.3, mul(GREY, .9 + r() * .4), a); else k.turn(x, y, z, [[1.2, 0], [1.2, 1.6], [.9, 1.65], [.85, 1.2]], mul(GREY, 1.1), 12); i++; } }
+export const beacon = (k, x, y, z, h = 7) => { k.turn(x, y, z, [[.32, 0], [.14, h * .7], [.06, h]], C('#b8473c'), 5); k.ball(x, y + h, z, .3, .3, .3, [1, .1, .06], GLOW, 6); };
 
 // ---------------------------------------------------------------- E1: glass behind a cage of stone ribs that close in pointed arches, as on the Citadel
 function* e1(k, s) {
@@ -29,7 +29,7 @@ function* empire(k) {
     const L = [0, 1].map(j => edge(R, R.map((_, i) => i).sort((x, y) => edge(R, y).l - edge(R, x).l)[j])); for (const e of L) if (e.l < 24) for (const t of [.06, .94]) k.box(e.p[0] + (e.q[0] - e.p[0]) * t, 5, e.p[1] + (e.q[1] - e.p[1]) * t, .8, .8, h2 - 3.6, WHITE, e.a, FLOOD); machines(k, grow(R, -3), h2 - .7, 5, h); const [x, z] = mid(R); beacon(k, x, h2 - .7, z, 6); yield; }
 }
 // ---------------------------------------------------------------- homes in the sky
-function* flats(k, list, h, tint, seed, opt = {}) {
+export function* flats(k, list, h, tint, seed, opt = {}) {
   let i = 0; for (const n of list) {
     const R = B[n], H = tallOf(h), t = tint[i % tint.length]; k.ring(R, 0, 5, SAND, { k: SHOPS, s: seed, H: 5, bay: 5.2 }); k.ring(R, 5, H, t, { k: FLATS, s: seed + i * .11, H: H + 40, bay: 4.1 }).lid(R, H - .8, C('#9a948a')); k.slabs(R, 5, 5, 1, 1.1, .6, WHITE, FLOOD).slabs(R, 5 + 3.3 * 3, H - 2, 3.3 * 3, .55, .42, mul(t, 1.1)).slabs(R, H - .3, H - .3, 1, .8, 1, WHITE);
     for (let j = 0; j < R.length; j++) { const p = R[j], e = edge(R, j), q = edge(R, (j + R.length - 1) % R.length), cross = (e.q[0] - e.p[0]) * (q.q[1] - q.p[1]) - (e.q[1] - e.p[1]) * (q.q[0] - q.p[0]); if (cross > 0 || opt.all) k.box(p[0] - (e.nx + q.nx) * .3, 0, p[1] - (e.nz + q.nz) * .3, 1.1, 1.1, H + 2.6, WHITE, e.a); } // pillars on the outer corners

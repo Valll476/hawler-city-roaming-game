@@ -140,12 +140,24 @@ const SIGNS = {
   aqua: ['ئەکوا پارک', 'AQUA PARK', '#ffffff', '#0e87b8'], tarin: ['ئەکوا تارین', 'AQUA TARIN', '#ffffff', '#0a9a8f'], qaysari: ['بازاڕی قەیسەری', 'QAYSARI BAZAAR', '#ffe2ad', '#4a2f18'], cable: ['تەلەفریکی هەولێر', 'ERBIL TELEFERIC', '#ffffff', '#b8231f'],
   sami: ['پارکی سامی عەبدولڕەحمان', 'SAMI ABDULRAHMAN PARK', '#ffffff', '#2f7d4a'], dino: ['پارکی دایناسۆر', 'DINOSAUR PARK', '#fff3c0', '#4c6b22'], shanadar: ['ئەشکەوتی شانەدەر', 'SHANADAR CAVE', '#ffe2ad', '#4a3626'], quattro: ['', 'QUATTRO', '#e9e6df'], babel: ['باخچە هەڵواسراوەکانی بابل', 'HANGING GARDENS OF BABYLON', '#ffe9b8', '#2c5a35'], airport: ['فڕۆکەخانەی نێودەوڵەتی هەولێر', 'ERBIL INTERNATIONAL AIRPORT', '#1c4f96'], divan: ['', 'DIVAN', '#ffffff'], rotana: ['', 'ROTANA', '#ffffff']
 };
-const SHEET = [2048, 1024], CELL = {}; let sheet, signM, letterM; export let jetM;
-Object.keys(SIGNS).forEach((k, i) => CELL[k] = [(i % 4) * 512, (i >> 2) * 128, 512, 128]); CELL.dial = [0, 768, 256, 256]; CELL.sun = [256, 768, 256, 256]; CELL.kur = [512, 768, 384, 256]; CELL.star = [896, 768, 128, 128]; CELL.score = [1024, 768, 512, 160]; CELL.babel = [1536, 768, 512, 128]; CELL.airport = [1536, 896, 512, 128]; CELL.divan = [1024, 928, 256, 96]; CELL.rotana = [1280, 928, 256, 96];
+// the second round: churches, museums, campuses, hospitals, stations, gates
+const MORE = {
+  gov: ['پارێزگای هەولێر', 'ERBIL GOVERNORATE', '#7d5a1e'], nish: ['بازاڕی نیشتیمان', 'NISHTIMAN BAZAAR', '#ffe9b8', '#1d4f6e'], down: ['داونتاون هەولێر', 'DOWNTOWN ERBIL', '#ffffff', '#23343f'], textile: ['مۆزەخانەی ڕستن و چنین', 'KURDISH TEXTILE MUSEUM', '#ffe2ad', '#6d2a1f'],
+  syriac: ['مۆزەخانەی کەلەپووری سریانی', 'SYRIAC HERITAGE MUSEUM', '#6a4a1c'], media: ['هۆڵی میدیا', 'MEDIA HALL', '#e2542b'], illus: ['', 'ILLUSION MUSEUM', '#ffffff', '#111111'], cue: ['زانکۆی کاسۆلیکی لە هەولێر', 'CATHOLIC UNIVERSITY IN ERBIL', '#7a1f2b'],
+  hmu: ['زانکۆی هەولێری پزیشکی', 'HAWLER MEDICAL UNIVERSITY', '#ffffff', '#0d6b6e'], ukh: ['زانکۆی کوردستان - هەولێر', 'UNIVERSITY OF KURDISTAN HEWLÊR', '#ffffff', '#8c1d2f'], sal: ['زانکۆی سەلاحەدین - هەولێر', 'SALAHADDIN UNIVERSITY - ERBIL', '#ffe9b8', '#1b3f77'], know: ['زانکۆی نۆڵج', 'KNOWLEDGE UNIVERSITY', '#ffffff', '#1a6f8f'],
+  poly: ['زانکۆی پۆلیتەکنیکیی هەولێر', 'ERBIL POLYTECHNIC UNIVERSITY', '#ffffff', '#c25a1a'], tishk: ['زانکۆی نێونەتەوەییی تیشک', 'TISHK INTERNATIONAL UNIVERSITY', '#ffffff', '#16509c'], cihan: ['زانکۆی جیهان', 'CIHAN UNIVERSITY', '#ffffff', '#5a2f86'], lfu: ['زانکۆی لوبنانیی فەڕەنسیی', 'LEBANESE FRENCH UNIVERSITY', '#ffffff', '#b3202c'],
+  riz: ['نەخۆشخانەی ڕزگاری', 'RIZGARY HOSPITAL', '#ffffff', '#12715b'], rap: ['نەخۆشخانەی ڕاپەڕین بۆ منداڵان', "RAPARIN CHILDREN'S HOSPITAL", '#ffffff', '#d6417f'], nan: ['نەخۆشخانەی نانەکەلی', 'NANAKALI HOSPITAL', '#ffffff', '#1f7fb5'], term: ['تێرمینالی نێودەوڵەتی هەولێر', 'ERBIL INTERNATIONAL TERMINAL', '#ffffff', '#1c4f96'],
+  bag: ['گەراجی بەغدا', 'BAGHDAD GARAGE', '#17202a', '#f2b51d'], kir: ['گەراجی کەرکووک', 'KIRKUK GARAGE', '#17202a', '#f2b51d'], riding: ['یانەی ئەسپسواری هەولێر', 'ERBIL EQUESTRIAN CLUB', '#ffe9b8', '#4a2f18'], fair: ['پێشانگای نێودەوڵەتی هەولێر', 'ERBIL INTERNATIONAL FAIR', '#ffffff', '#c1272d'],
+  langa: ['بازاڕی نوێی لەنگە', 'LANGA BAZAAR', '#ffffff', '#2f7d4a'], avenue: ['', 'ERBIL AVENUE', '#ffffff', '#1b1f24'], dream: ['شاری خەونەکان', 'DREAM CITY', '#7d5a1e'], naz: ['ناز ستی', 'NAZ CITY', '#1f5fb0'],
+  ital: ['گوندی ئیتاڵی', 'ITALIAN VILLAGE', '#a3392c'], engl: ['گوندی ئینگلیزی', 'ENGLISH VILLAGE', '#1f3f77'], leb: ['گوندی لوبنانی', 'LEBANESE VILLAGE', '#1e6b3c'], zanko: ['گوندی زانکۆ', 'ZANKO VILLAGE', '#5b3a86'],
+  sky: ['سکای تاوەرز', 'SKY TOWERS', '#ffffff', '#17395c'], voyage: ['', 'VOYAGE MALL', '#ffffff', '#17395c'], zagros: ['تەلارەکانی زاگرۆس', 'ZAGROS TOWERS', '#7d5a1e'], lalav: ['شاری لالاڤ', 'LALAV CITY', '#7d5a1e'], diam: ['ئیمپایەر دایمەندز', 'EMPIRE DIAMOND', '#7d5a1e'], station: ['وێستگەی هەولێر', 'ERBIL', '#ffffff', '#1b3f77']
+};
+const SHEET = [2048, 1024 + 128 * Math.ceil(Object.keys(MORE).length / 4)], CELL = {}; let sheet, signM, letterM; export let jetM;
+Object.keys(SIGNS).forEach((k, i) => CELL[k] = [(i % 4) * 512, (i >> 2) * 128, 512, 128]); Object.keys(MORE).forEach((k, i) => CELL[k] = [(i % 4) * 512, 1024 + (i >> 2) * 128, 512, 128]); CELL.dial = [0, 768, 256, 256]; CELL.sun = [256, 768, 256, 256]; CELL.kur = [512, 768, 384, 256]; CELL.star = [896, 768, 128, 128]; CELL.score = [1024, 768, 512, 160]; CELL.babel = [1536, 768, 512, 128]; CELL.airport = [1536, 896, 512, 128]; CELL.divan = [1024, 928, 256, 96]; CELL.rotana = [1280, 928, 256, 96];
 function paint(cv) {
   const g = cv.getContext('2d'), k = cv.width / SHEET[0]; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, ...SHEET); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (t, f, px, w) => { g.font = f(px); const m = g.measureText(t).width; if (m > w) g.font = f(px * w / m); };
-  for (const [n, [ku, en, fg, bg]] of Object.entries(SIGNS)) {
+  for (const [n, [ku, en, fg, bg]] of Object.entries({ ...SIGNS, ...MORE })) {
     const [x, y, w, h] = CELL[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); if (bg) { g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.globalAlpha = .7; g.lineWidth = 5; g.strokeRect(x + 8, y + 8, w - 16, h - 16); g.globalAlpha = 1; } g.fillStyle = fg;
     if (ku) { g.direction = 'rtl'; fit(ku, p => `800 ${p}px "Noto Kufi Arabic", "Geeza Pro", Tahoma, sans-serif`, 58, w - 48); g.fillText(ku, x + w / 2, y + h * .36); } g.direction = 'ltr'; fit(en, p => `700 ${p}px "Readex Pro", system-ui, sans-serif`, ku ? 34 : 74, w - 48); g.fillText(en, x + w / 2, y + h * (ku ? .80 : .54)); g.restore();
   }
@@ -159,7 +171,7 @@ function paint(cv) {
   sheet.needsUpdate = true;
 }
 export function initKit() {
-  const cv = document.createElement('canvas'); cv.width = lowDetail.on ? 1024 : 2048; cv.height = cv.width / 2; sheet = new T.CanvasTexture(cv); sheet.colorSpace = T.SRGBColorSpace; sheet.anisotropy = lowDetail.on ? 2 : 6; letterM = signMat(sheet, true); jetM = jetMat(); paint(cv);
+  const cv = document.createElement('canvas'); cv.width = lowDetail.on ? 1024 : 2048; cv.height = cv.width * SHEET[1] / SHEET[0]; sheet = new T.CanvasTexture(cv); sheet.colorSpace = T.SRGBColorSpace; sheet.anisotropy = lowDetail.on ? 2 : 6; letterM = signMat(sheet, true); jetM = jetMat(); paint(cv);
   Promise.all([document.fonts?.load('800 58px "Noto Kufi Arabic"', 'هەولێر'), document.fonts?.load('700 34px "Readex Pro"', 'E1')]).then(() => paint(cv)).catch(() => { });
 }
 // turn what a kit holds into meshes

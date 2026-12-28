@@ -182,7 +182,7 @@ function parseTile(t, txt, ox, oy) {
     for (let k = 0; k < n; k++) { x += +q[2 * k]; y += +q[2 * k + 1]; const a = X[k] = ox + x / 10, b = Z[k] = -(oy + y / 10); x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); mx += a; mz += b; }
     let h = +rows[r].slice(i + 1, j) / 10; if (h > 30) h = 30 + (h - 30) * .5; // keep towers inside the camera's reach
     const lim = (v, a) => Math.min(a + 7, Math.max(a, v)), cx = lim(Math.floor(mx / n / CH), ox / CH), cz = lim(Math.floor(mz / n / CH), -oy / CH - 8), k = cx + ',' + cz; let l = t.cells.get(k); if (!l) t.cells.set(k, l = []);
-    const b = { k: +rows[r].slice(0, i), h, n, X, Z, x0, x1, z0, z1, id: r }; if (hidden((x0 + x1) / 2, (z0 + z1) / 2)) b.gone = 1; l.push(b);
+    const b = { k: +rows[r].slice(0, i), h, n, X, Z, x0, x1, z0, z1, id: r }; if (hidden((x0 + x1) / 2, (z0 + z1) / 2)) { b.gone = 1; if (SHAPES.open.some(p => Math.hypot(p[0] - (x0 + x1) / 2, p[1] - (z0 + z1) / 2) < 1.5)) b.k = 8; } l.push(b);
   }
 }
 
