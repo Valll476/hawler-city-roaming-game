@@ -35,7 +35,7 @@ There is nothing to install or build. Serve the `game` folder and open it in a b
 python3 -m http.server 8123 --directory game
 ```
 
-Then go to http://localhost:8123. Drive with W A S D or the arrow keys.
+Then go to http://localhost:8123. Drive with W A S D or the arrow keys. A copy on your own computer plays alone; add `?live` to the address to join the players on the web.
 
 ## What is in here
 

@@ -5,14 +5,14 @@ import { guests, SHAPES, player } from './cars.js';
 import { audio, beep } from './audio.js';
 
 export const SAY = [['سڵاو!', 'Hello!'], ['دوام بکەوە', 'Follow me'], ['چاوەڕێم بکە', 'Wait for me'], ['با پێشبڕکێ بکەین', "Let's race"]];
-export const PLACES = 3, friends = { name: '', state: 'wait', place: null, alone: false, web: false, known: false, waiting: 0, drivers: [], came: () => { }, left: () => { }, said: () => { }, change: () => { }, moved: () => { } };
+export const PLACES = 3, friends = { name: '', state: 'wait', place: null, alone: false, web: false, known: false, waiting: 0, blind: 0, drivers: [], came: () => { }, left: () => { }, said: () => { }, change: () => { }, moved: () => { } };
 const TINT = { '#c22231': 'Red', '#f3f1ea': 'White', '#1d1f24': 'Black', '#1f6fc4': 'Blue', '#e9b53a': 'Yellow', '#2f7d4f': 'Green', '#a9afb5': 'Silver' }; export const carName = c => c === '#e8d6a4' ? 'Taxi' : TINT[c] ? TINT[c] + ' car' : 'Driver'; // what to call somebody who gave no name
 export const cleanName = s => String(s ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu, m => m === '\u200c' ? m : '').replace(/\s+/g, ' ').trimStart().slice(0, 16); // the zero-width non-joiner is part of Kurdish spelling
 const all = new Map(), greeted = new Map(), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); let room = null, me = '', hitN = 0, hitAt = 0, shoved = 0, sentAt = 0, last = '', lost = 0, sayN = 0, key = '', stood = null, tried = 0;
 const quiet = p => p?.catch?.(() => { }), paintOf = L => Array.isArray(L) && /^#[0-9a-f]{6}$/i.test(L[1]) ? L[1].toLowerCase() : '#c22231', nick = (n, c) => (typeof n === 'string' ? cleanName(n).trim() : '') || carName(c);
 
 function places(r) { // inside Claude everybody hears everybody, so the three places follow from what each player says: who is in, and since when the others are asking
-  const R = { place: null, waiting: 0, web: false, presence: p => r.presence(p), peers: () => r.peers(), connected: () => r.connected(), known: () => r.connected(), dead: () => false, lost() { } }; let ask = 0, at = 0, up = 0, down = 0;
+  const R = { place: null, waiting: 0, web: false, presence: p => r.presence(p), peers: () => r.peers(), connected: () => r.connected(), known: () => r.connected(), dead: () => false }; let ask = 0, at = 0, up = 0, down = 0;
   const say = p => quiet(r.presence(p)), line = () => r.peers().filter(q => q.kind === 'viewer' && Number.isFinite(q.presence.ask)).sort((a, b) => (b.presence.in === 1) - (a.presence.in === 1) || a.presence.ask - b.presence.ask || (a.peer < b.peer ? -1 : 1));
   R.drivers = () => line().filter(q => q.presence.in === 1).slice(0, PLACES).map(q => [0, q.presence.name, q.presence.look?.[1]]); R.enter = () => { if (R.place === null) { R.place = -1; ask = 0; } }; R.leave = () => { if (R.place === null) return; R.place = null; ask = 0; say({ ask: null, in: null, drive: null, say: null, hit: null }); };
   R.step = now => {
@@ -66,11 +66,11 @@ function glide(g, dt, now) { // play the car back a moment late, so uneven arriv
 }
 export function stepFriends(dt, driving) {
   const now = performance.now(); if (room) {
-    send(); const up = room.connected(); lost = up ? 0 : lost || now; friends.state = up ? 'live' : room.dead() ? 'off' : friends.state === 'live' && now - lost < 5000 ? 'live' : 'wait'; friends.known = room.known(); friends.drivers = room.drivers().map(([, n, c]) => { const paint = paintOf([0, c]); return { name: nick(n, paint), paint }; });
+    send(); const up = room.connected(); lost = up ? 0 : lost || now; friends.state = up ? 'live' : room.dead() ? 'off' : friends.state === 'live' && now - lost < 5000 ? 'live' : 'wait'; friends.known = room.known(); friends.blind = room.blind?.() || 0; friends.drivers = room.drivers().map(([, n, c]) => { const paint = paintOf([0, c]); return { name: nick(n, paint), paint }; });
     const P = lost && now - lost > 5000 ? [] : room.peers(), seen = new Set(); for (const q of P) { if (q.sameTab) me = q.peer; if (q.sameTab || q.kind !== 'viewer') continue; seen.add(q.peer); take(q, now); } for (const k of [...all.keys()]) if (!seen.has(k)) drop(k);
   }
   guests.length = 0; for (const g of all.values()) { glide(g, dt, now); if (guests.length < 40) guests.push(g); if (driving && !g.met) { g.met = true; const w = greeted.get(g.peer) || -1e9; greeted.set(g.peer, now); if (now - w > 60000) friends.came(g); } } guests.sort((a, b) => a.dist - b.dist);
-  const k = [friends.state, friends.place, friends.waiting, friends.known, friends.alone].join() + friends.drivers.map(d => d.name + d.paint).join() + '|' + guests.map(g => g.peer + g.name + g.paint + g.away).sort().join(); if (k !== key) { key = k; friends.change(); }
+  const k = [friends.state, friends.place, friends.waiting, friends.known, friends.alone, friends.blind].join() + friends.drivers.map(d => d.name + d.paint).join() + '|' + guests.map(g => g.peer + g.name + g.paint + g.away).sort().join(); if (k !== key) { key = k; friends.change(); }
 }
 export const friend = id => all.get(id);
 export const ghostAll = () => { for (const g of all.values()) g.solid = false; };
