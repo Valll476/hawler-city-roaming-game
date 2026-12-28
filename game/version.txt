@@ -1,4 +1,4 @@
-b8cc75b2b4
+a656d9a90e
 js/version.js
 js/audio.js
 js/cars.js
@@ -31,6 +31,7 @@ js/meet.js
 js/people.js
 js/places.js
 js/radio.js
+js/ridge.js
 js/seats.js
 js/shapes.js
 js/sky.js

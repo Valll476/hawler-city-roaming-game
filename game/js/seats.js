@@ -1,6 +1,6 @@
-// The three places and the line. Up to three people drive together; whoever comes next waits until someone leaves.
+// The places and the line. Up to six people drive together; whoever comes next waits until someone leaves.
 // Nobody hands the places out: everybody hears everybody, inside Claude and on the public page alike, so each device works out the same answer from what all players say: who is in, and since when the others are asking.
-export const PLACES = 3;
+export const PLACES = 6; // everything else follows this number
 const quiet = p => p?.catch?.(() => { });
 export function seats(r) { // r is the room: presence() to say something about ourselves, peers() with what everybody said
   const web = !!r.web, R = { place: null, waiting: 0, web, change: () => { }, presence: p => r.presence(p), peers: () => r.peers(), connected: () => r.connected(), known: () => web ? r.known() : r.connected(), dead: () => web && r.dead(), info: () => r.info?.() || [], debug: () => r.debug?.() }; let ask = 0, cut = null, at = 0, up = 0, down = 0; if (web) r.change = () => R.change();

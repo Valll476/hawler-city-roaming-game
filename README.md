@@ -11,19 +11,20 @@ A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer
 - 30 real footbridges over the big roads, with their stairs and people walking across
 - 92 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
+- look around by dragging the picture, from the rooftops down to the street, with the real mountains on the horizon
 - a car radio with songs sung in Kurdish, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
 - keyboard, gamepad, or one thumb on a phone
-- three people drive together and see each other on the map; a fourth waits in line, watching them, until someone leaves
+- six people drive together and see each other on the map; a seventh waits in line, watching them, until someone leaves
 
 ## Playing together
 
-Open the same address and press Drive. The first three to come get the three places. Whoever comes next stands in line, watches the others drive, and starts by themselves as soon as a place is free. If someone is waiting and a driver does nothing for four minutes, the game asks them "Still driving?" and passes the place on when there is no answer.
+Open the same address and press Drive. The first six to come get the six places. Whoever comes next stands in line, watches the others drive, and starts by themselves as soon as a place is free. If someone is waiting and a driver does nothing for four minutes, the game asks them "Still driving?" and passes the place on when there is no answer.
 
-A word after `#` in the address, such as `…/hawler-city-roaming-game/#aram`, opens a separate city with three places of its own.
+A word after `#` in the address, such as `…/hawler-city-roaming-game/#aram`, opens a separate city with six places of its own.
 
 There is no game server. Every player's browser sends small messages to four free public message services (MQTT brokers) at the same time: HiveMQ, EMQX, Eclipse and shiftr.io. Everyone hears everyone there, so it works between any two networks, also between two phones on mobile data. One service that two players both reach is enough, and the title page says which ones are reached.
 
-Nobody hands out the three places. Each browser works them out from what all the players say: who is in, and since when the others are asking. Only the name you type, your car and where it is in the game go through the services, and others could read that.
+Nobody hands out the six places (`PLACES` in `game/js/seats.js`). Each browser works them out from what all the players say: who is in, and since when the others are asking. Only the name you type, your car and where it is in the game go through the services, and others could read that.
 
 Those services are meant for tests and small projects and promise nothing. If none of them answers, everyone can still drive alone. To use one of your own, change the list at the top of `game/js/meet.js`.
 
@@ -49,7 +50,7 @@ Then go to http://localhost:8123. After changing something in `game/js`, run `py
 | `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py`. Each is also there packed (`.gz`, a third of the size, made by `tools/pack.py`), which is what phones download |
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
-| `game/js/meet.js`, `game/js/seats.js`, `game/js/friends.js` | The connection between the players, the three places and the line, and the other players' cars |
+| `game/js/meet.js`, `game/js/seats.js`, `game/js/friends.js` | The connection between the players, the places and the line, and the other players' cars |
 | `game/radio/` | The music, made by `tools/music.py` and, for the sung songs, `tools/voice/` |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
 | `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `seats.js` and `play4.js` need the npm packages `aedes` and `ws`, a message service to run locally |
@@ -72,6 +73,8 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && mkdi
 Overture removes old releases after a while. If the download fails, put a newer release in `REL` at the top of `tools/fetch.py`.
 
 ## Credits
+
+The mountains on the horizon are computed by `tools/horizon.py` from open elevation data (SRTM, public domain, through [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)).
 
 Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
 

@@ -2,8 +2,20 @@
 import * as T from '../lib/three.module.min.js';
 import { U, lowDetail } from './mats.js';
 import { scene } from './world.js';
+import { RIDGE } from './ridge.js';
 
-let dome;
+let dome, hills;
+const DIG = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_', TALL = 1.6; // the mountains a little taller than they are, as a long lens would show them
+function ridges() { // far mountains first, each row a strip around the whole horizon
+  const P = [], Q = [], I = []; for (let r = 2; r >= 0; r--) { const s = RIDGE[r], n = s.length / 2, b = P.length / 3; for (let i = 0; i <= n; i++) { const k = (i % n) * 2, h = (DIG.indexOf(s[k]) * 64 + DIG.indexOf(s[k + 1])) / 1000 * TALL, a = i / n * Math.PI * 2, x = Math.sin(a) * 100, z = Math.cos(a) * 100; P.push(x, -2, z, x, Math.tan(h * Math.PI / 180) * 100, z); Q.push(r, 0, r, h); if (i) { const v = b + i * 2; I.push(v - 2, v - 1, v + 1, v - 2, v + 1, v); } } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('q', new T.Float32BufferAttribute(Q, 2)); g.setIndex(I);
+  return new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false, vertexShader: 'attribute vec2 q;varying vec3 d;varying vec2 v;void main(){d=position;v=q;gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);}',
+    fragmentShader: `uniform float uNight;uniform vec3 uSun,uSkyA,uSkyB,uGlow;varying vec3 d;varying vec2 v;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.);} float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+void main(){ vec3 r=normalize(d); float y=degrees(asin(r.y)), a=atan(r.x,r.z)*57.3+360.; vec3 far=mix(uSkyA,uSkyB,.35)*vec3(.74,.80,.90), near=uSkyA*vec3(.50,.50,.50); vec3 c=v.x>1.5?far:v.x>.5?mix(far,near,.50):near; float w=n2(vec2(a*2.3+y*1.4,y*1.1+v.x*9.))*.6+n2(vec2(a*6.1-y*2.6,y*2.3+v.x*5.))*.4; c*=.86+.26*w; c+=uGlow*.10*pow(max(dot(r,uSun),0.),6.); c=mix(uSkyA,c,smoothstep(-.3,1.5,y)*(v.x>1.5?.55:v.x>.5?.78:.86)); gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+}` }));
+}
 export function initSky() {
   const m = new T.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, side: T.BackSide, fog: false, toneMapped: false, defines: lowDetail.on ? { LOW: 1 } : {},
@@ -30,6 +42,6 @@ void main(){
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }` });
-  dome = new T.Mesh(new T.SphereGeometry(100, 40, 24), m); dome.frustumCulled = false; dome.renderOrder = -100; dome.matrixAutoUpdate = false; dome.visible = false; scene.add(dome);
+  dome = new T.Mesh(new T.SphereGeometry(100, 40, 24), m); dome.frustumCulled = false; dome.renderOrder = -100; dome.matrixAutoUpdate = false; dome.visible = false; scene.add(dome); hills = ridges(); hills.frustumCulled = false; hills.renderOrder = -99; hills.matrixAutoUpdate = false; hills.visible = false; scene.add(hills);
 }
-export function stepSky(on) { if (dome) dome.visible = on; }
+export function stepSky(on) { if (dome) dome.visible = hills.visible = on; }

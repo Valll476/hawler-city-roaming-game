@@ -40,7 +40,7 @@ function service([name, url, user, pass], n, uid, got, change) { // it counts as
   open(); return L;
 }
 
-// ---- everybody hears everybody, the same kind of room as inside Claude, so friends.js gives out the three places the same way in both
+// ---- everybody hears everybody, the same kind of room as inside Claude, so seats.js gives out the places the same way in both
 export async function webRoom() {
   if (!window.WebSocket) return null; if (/^(localhost|127\.|\[)/.test(location.hostname) && !window.__net && !/[?&]live\b/.test(location.search)) return null; // a copy on your own computer plays alone, so it never takes a place from the players on the web; ?live joins them
   const uid = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''), folk = new Map(), gone = new Map(), R = { web: true, change: () => { } };

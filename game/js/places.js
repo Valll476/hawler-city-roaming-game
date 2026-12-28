@@ -48,7 +48,7 @@ export function stepLabels(dt, cam, p, view, yaw, mode = 'all') {
   const W = innerWidth, H = innerHeight, small = Math.min(W, H) < 520; pickT -= dt; hudT -= dt; const fx = Math.sin(yaw), fz = Math.cos(yaw);
   const dir = l => { const dx = l.x - p.x, dz = l.z - p.z, d = Math.hypot(dx, dz) || 1; l.d = d; l.u = (-dx * fz + dz * fx) / d; l.f = (dx * fx + dz * fz) / d; };
   if (pickT < 0) {
-    pickT = .16; if (hudT < 0) { hudT = .5; blocks = []; for (const id of HUD) { const e = document.getElementById(id); if (!e || e.hidden || (id === 'toast' || id === 'help') && !e.classList.contains('show') || id === 'stick' && e.classList.contains('used') && !e.classList.contains('on')) continue; const r = e.getBoundingClientRect(); if (r.width) blocks.push([r.left - 5, r.top - 5, r.right + 5, r.bottom + 5]); } }
+    pickT = .16; if (hudT < 0) { hudT = .5; blocks = []; for (const id of HUD) { const e = document.getElementById(id); if (!e || e.hidden || (id === 'toast' || id === 'help') && !e.classList.contains('show') || id === 'stick' && e.classList.contains('gone')) continue; const r = e.getBoundingClientRect(); if (r.width) blocks.push([r.left - 5, r.top - 5, r.right + 5, r.bottom + 5]); } }
     const C = [], E = [], R = Math.max(view * 2.3, 460); if (mode !== 'off') placesIn(p.x - R, p.z - R, p.x + R, p.z + R, l => {
       const big = l.k === undefined; if (!big && mode !== 'all') return; dir(l); const d = l.d; if (d > R) return; if (l.y0 === undefined) l.y0 = ground(l.x, l.z); size(l); const w = l.w / 2 + 4;
       if (d < view * (big ? 2.3 : l.r < 3 ? 2 : 1.4) && screen(l, cam, W, H) && l.sx > w && l.sx < W - w && l.sy > l.hh + 12 && l.sy < H - 8) { l.q = (big ? 0 : l.r * 70) + d - (live.has(l) ? 45 : 0); C.push(l); }

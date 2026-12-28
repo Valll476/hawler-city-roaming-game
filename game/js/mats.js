@@ -42,8 +42,8 @@ function patch(m, { vHead = '', vMain = '', fHead = '', fColor = '', fEmit = '',
 // dither away anything between the camera and the car, and anything right in front of the lens
 const CUT = `
 { vec3 ab=uCam-uCar; float L=length(ab); vec3 d=ab/L; float t=dot(vW-uCar,d); float r=length(vW-uCar-d*t);
-  float k=smoothstep(3.,7.,r+max(0.,3.-t)*6.); if(t<2.) k=1.;
-  k=min(k,smoothstep(.40,.56,1.-t/L+ .06)); k=mix(1.,k,uCut);
+  float eye=clamp(2.-uCut*2.,0.,1.); float k=smoothstep(mix(3.,1.2,eye),mix(7.,2.8,eye),r+max(0.,3.-t)*6.); if(t<2.) k=1.;
+  k=min(k,mix(1.,smoothstep(.40,.56,1.-t/L+ .06),clamp(uCut*2.-1.,0.,1.))); k=mix(1.,k,min(1.,uCut*2.)); k=min(k,smoothstep(.9,2.6,length(vW-uCam))); // uCut 1: from above, .5: at eye level, where the camera itself keeps out of the houses
   float b=fract(dot(floor(gl_FragCoord.xy),vec2(.7548776662,.56984029)));
   if(k<.98 && b>=k) discard; }
 `;

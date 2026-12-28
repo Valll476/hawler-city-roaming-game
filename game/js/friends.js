@@ -1,4 +1,4 @@
-// The other players' cars: up to three people drive in the same city at once (seats.js). Each device drives its own car and tells the others where it is, through Claude's room or, on the public page, through meet.js.
+// The other players' cars: up to six people drive in the same city at once (seats.js). Each device drives its own car and tells the others where it is, through Claude's room or, on the public page, through meet.js.
 // friends.place says where this player stands: null looking on, -1 asking for a place, 0 driving with the others, 1 and up waiting in line.
 import * as T from '../lib/three.module.min.js';
 import { guests, SHAPES, player } from './cars.js';
@@ -25,18 +25,20 @@ export const join = () => { if (room) { tried = performance.now(); room.enter();
 export function tell() { if (room) quiet(room.presence({ name: friends.name || null, look: [player.shape, player.paint] })); }
 export function say(i) { if (room) quiet(room.presence({ say: [i, ++sayN] })); }
 function send() { // a car that stands still is still there for the others: in the menu, on the map, or with the page out of sight
-  const t = performance.now(), off = document.hidden; if (!room || room.place !== 0 || (t - sentAt < (friends.web ? 110 : 62) && !off)) return; // the public services are free for everyone, so eight times a second is enough there
+  const t = performance.now(), off = document.hidden; if (!room || room.place !== 0 || (t - sentAt < (!friends.web ? 62 : room.waiting || guests[0]?.dist < 500 ? 110 : 330) && !off)) return; // the public services are free for everyone, so eight times a second is enough there, and three times while nobody is near or watching
   const p = player, d = [r2(p.x), r2(p.y), r2(p.z), r3(wrap(p.h)), off ? 0 : r2(p.vx), off ? 0 : r2(p.vz), (p.brake ? 1 : 0) | (audio.horn && !off ? 2 : 0) | (off ? 4 : 0)], s = d.join(); if (s === last) return; last = s; sentAt = t; quiet(room.presence({ drive: [Math.round(t), ...d] }));
 }
 document.addEventListener('visibilitychange', send);
 
 // what arrives comes from other people's devices, so nothing is trusted: numbers are checked, names are plain text
 const okDrive = d => Array.isArray(d) && d.length === 8 && d.every(v => typeof v === 'number' && Number.isFinite(v)) && Math.abs(d[1]) < 14500 && Math.abs(d[3]) < 14500 && Math.abs(d[2]) < 250 && Math.abs(d[5]) < 90 && Math.abs(d[6]) < 90;
+let since = 0;
 function take(q, now) {
   const d = q.presence.drive; let g = all.get(q.peer);
   if (!okDrive(d)) { if (g) drop(q.peer); return; }
   if (!g) { g = { guest: true, peer: q.peer, id: -1, snaps: [], S: SHAPES[0], t: 0, c: new T.Color(), paint: '', name: '', x: d[1], y: d[2], z: d[3], h: d[4], v: 0, vx: 0, vz: 0, py: 0, brk: 0, ox: 0, oz: 0, oh: 0, bx: 0, bz: 0, bh: 0, bt: 0, solid: false, horn: false, say: null, sayT: 0, jit: 20, delay: 140, fresh: true, said: Array.isArray(q.presence.say) ? q.presence.say[1] : 0, hitN: Array.isArray(q.presence.hit) ? q.presence.hit[3] : 0 }; g.push = (x, z) => push(g, x, z); all.set(q.peer, g); }
   if (g.last === q) return; g.last = q; const L = q.presence.look, sh = Array.isArray(L) && Number.isInteger(L[0]) && L[0] >= 0 && L[0] < 5 ? L[0] : 0, pt = paintOf(L); g.t = sh; g.S = SHAPES[sh]; if (pt !== g.paint) { g.paint = pt; g.c.set(pt); }
+  g.older = q.presence.ask < since || (q.presence.ask === since && q.peer < me); // was here before us
   g.name = nick(q.presence.name, pt) + (q.isMe ? ' (other screen)' : ''); g.away = !!(d[7] & 4);
   const Y = q.presence.say; if (Array.isArray(Y) && Number.isInteger(Y[0]) && SAY[Y[0]] && typeof Y[1] === 'number' && Y[1] !== g.said) { g.said = Y[1]; g.say = Y[0]; g.sayT = now + 5000; friends.said(g, Y[0]); }
   const K = q.presence.hit; if (Array.isArray(K) && K[0] === me && typeof K[3] === 'number' && K[3] !== g.hitN) { g.hitN = K[3]; const l = Math.hypot(K[1], K[2]); if (Number.isFinite(l) && l > 0 && g.dist < 14 && now - shoved > 250) { shoved = now; const k = Math.min(1, 13 / l); player.vx += K[1] * k; player.vz += K[2] * k; player.hit = Math.max(player.hit, l * k); } }
@@ -58,7 +60,7 @@ function glide(g, dt, now) { // play the car back a moment late, so uneven arriv
 export function stepFriends(dt, driving) {
   const now = performance.now(); if (room) {
     send(); const up = room.connected(); lost = up ? 0 : lost || now; friends.state = up ? 'live' : room.dead() ? 'off' : friends.state === 'live' && now - lost < 5000 ? 'live' : 'wait'; friends.known = room.known(); friends.drivers = room.drivers().map(([, n, c]) => { const paint = paintOf([0, c]); return { name: nick(n, paint), paint }; });
-    const P = lost && now - lost > 5000 ? [] : room.peers(), seen = new Set(); for (const q of P) { if (q.sameTab) friends.me = me = q.peer; if (q.sameTab || q.kind !== 'viewer') continue; seen.add(q.peer); take(q, now); } for (const k of [...all.keys()]) if (!seen.has(k)) drop(k);
+    const P = lost && now - lost > 5000 ? [] : room.peers(), seen = new Set(); for (const q of P) if (q.sameTab) { friends.me = me = q.peer; since = q.presence.ask || Infinity; } for (const q of P) { if (q.sameTab || q.kind !== 'viewer') continue; seen.add(q.peer); take(q, now); } for (const k of [...all.keys()]) if (!seen.has(k)) drop(k);
   }
   guests.length = 0; for (const g of all.values()) { glide(g, dt, now); if (guests.length < 40) guests.push(g); if (driving && !g.met) { g.met = true; const w = greeted.get(g.peer) || -1e9; greeted.set(g.peer, now); if (now - w > 60000) friends.came(g); } } guests.sort((a, b) => a.dist - b.dist);
   const k = [friends.state, friends.place, friends.waiting, friends.known, friends.alone, ...friends.info().map(s => Math.sign(s[1]))].join() + friends.drivers.map(d => d.name + d.paint).join() + '|' + guests.map(g => g.peer + g.name + g.paint + g.away).sort().join(); if (k !== key) { key = k; friends.change(); }

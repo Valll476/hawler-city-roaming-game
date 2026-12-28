@@ -428,7 +428,7 @@ function* chunkJob(ch) {
   while (!world.near) { if (ch.dead) return; yield 'idle'; }
   if (world.detail) yield* world.detail(ch, m => { if (ch.dead) m.geometry.dispose(); else { m.matrixAutoUpdate = false; ch.det.add(m); } });
 }
-export function updateWorld(x, z, R, dt, budget = 5) {
+export function updateWorld(x, z, R, dt, budget = 5, sh) { // sh: [x, z, R], where the shadows are needed, if that is not everywhere
   const now = performance.now(), i0 = Math.floor((x - R) / CH), i1 = Math.floor((x + R) / CH), j0 = Math.floor((z - R) / CH), j1 = Math.floor((z + R) / CH);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const k = i + ',' + j; if (world.chunks.has(k)) continue; const dx = Math.max(0, Math.abs(x - (i + .5) * CH) - CH / 2), dz = Math.max(0, Math.abs(z - (j + .5) * CH) - CH / 2); if (Math.hypot(dx, dz) > R) continue;
@@ -443,7 +443,7 @@ export function updateWorld(x, z, R, dt, budget = 5) {
   // light follows the car
   mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi; scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
   plane.position.set(Math.round(x / 500) * 500, 0, Math.round(z / 500) * 500);
-  const S = Math.min(420, Math.max(110, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
+  if (sh) [x, z, R] = sh; const S = Math.min(420, Math.max(110, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
   const tx = 2 * sc.right / world.shadow * 4; sun.target.position.set(Math.round(x / tx) * tx, 0, Math.round(z / tx) * tx); sun.position.copy(sun.target.position).addScaledVector(L.d, 620);
   // motion
   const t = U.uTime.value += dt; if (flagM && flags.some(f => Math.hypot(x - f[0], z - f[1]) < 900)) { const a = flagM.geometry.attributes.position, b = flagM.userData.p; for (let i = 0; i < a.count; i++) { const u = b[i * 3], k = u / 21; a.array[i * 3 + 2] = Math.sin(u * .55 - t * 4.2) * 1.5 * k; a.array[i * 3 + 1] = b[i * 3 + 1] + Math.sin(u * .4 - t * 3) * .5 * k; } a.needsUpdate = true; flagM.geometry.computeVertexNormals(); }
