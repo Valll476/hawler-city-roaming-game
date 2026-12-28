@@ -21,7 +21,11 @@ Open the same address and press Drive. The first three to come get the three pla
 
 A word after `#` in the address, such as `…/hawler-city-roaming-game/#aram`, opens a separate city with three places of its own.
 
-There is no game server. The players find each other through the free [PeerJS](https://peerjs.com) meeting service, and after that their browsers talk straight to each other, so people in one game can find out each other's internet address (IP). If the service is down, everyone can still drive alone. The code is in `game/js/net.js`.
+There is no game server. Every player's browser sends small messages to four free public message services (MQTT brokers) at the same time: HiveMQ, EMQX, Eclipse and shiftr.io. Everyone hears everyone there, so it works between any two networks, also between two phones on mobile data. One service that two players both reach is enough, and the title page says which ones are reached.
+
+Nobody hands out the three places. Each browser works them out from what all the players say: who is in, and since when the others are asking. Only the name you type, your car and where it is in the game go through the services, and others could read that.
+
+Those services are meant for tests and small projects and promise nothing. If none of them answers, everyone can still drive alone. To use one of your own, change the list at the top of `game/js/meet.js`.
 
 ## Put it on the web
 
@@ -35,7 +39,7 @@ There is nothing to install or build. Serve the `game` folder and open it in a b
 python3 -m http.server 8123 --directory game
 ```
 
-Then go to http://localhost:8123. Drive with W A S D or the arrow keys. A copy on your own computer plays alone; add `?live` to the address to join the players on the web.
+Then go to http://localhost:8123. After changing something in `game/js`, run `python3 tools/stamp.py`, so that players' browsers notice the update at once. Drive with W A S D or the arrow keys. A copy on your own computer plays alone; add `?live` to the address to join the players on the web.
 
 ## What is in here
 
@@ -45,10 +49,10 @@ Then go to http://localhost:8123. Drive with W A S D or the arrow keys. A copy o
 | `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py`. Each is also there packed (`.gz`, a third of the size, made by `tools/pack.py`), which is what phones download |
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
-| `game/js/net.js`, `game/js/friends.js` | The three places, the line, and the other players' cars |
+| `game/js/meet.js`, `game/js/seats.js`, `game/js/friends.js` | The connection between the players, the three places and the line, and the other players' cars |
 | `game/radio/` | The music, made by `tools/music.py` and, for the sung songs, `tools/voice/` |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
-| `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `places.js` and `play4.js` need the npm package `peer`, a meeting service to run locally |
+| `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `seats.js` and `play4.js` need the npm packages `aedes` and `ws`, a message service to run locally |
 | `tools/map/` | Small tools for looking things up in the map data |
 
 World axes are x east, z south, y up, in metres from the Citadel (44.0092 E, 36.1912 N).
@@ -69,7 +73,7 @@ Overture removes old releases after a while. If the download fails, put a newer 
 
 ## Credits
 
-Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) and [PeerJS](https://peerjs.com) are under the MIT licence.
+Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
 
 The singers on the radio are made by a computer from the open [AsoSoft recordings](https://github.com/AsoSoft/AsoSoft-TTS-Speech-Corpus-for-Central-Kurdish) of a real Kurdish voice (MIT licence, © 2022 AsoSoft; offered for research and non-commercial use). Tunes, words and playing are original. More in [tools/voice](tools/voice/README.md).
 

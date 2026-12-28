@@ -1,29 +1,20 @@
-// Up to three people drive in the same city at once; a fourth waits in line until someone leaves. Each device drives its own car and tells the others where it is.
+// The other players' cars: up to three people drive in the same city at once (seats.js). Each device drives its own car and tells the others where it is, through Claude's room or, on the public page, through meet.js.
 // friends.place says where this player stands: null looking on, -1 asking for a place, 0 driving with the others, 1 and up waiting in line.
 import * as T from '../lib/three.module.min.js';
 import { guests, SHAPES, player } from './cars.js';
 import { audio, beep } from './audio.js';
+import { seats, PLACES } from './seats.js';
+export { PLACES };
 
 export const SAY = [['سڵاو!', 'Hello!'], ['دوام بکەوە', 'Follow me'], ['چاوەڕێم بکە', 'Wait for me'], ['با پێشبڕکێ بکەین', "Let's race"]];
-export const PLACES = 3, friends = { name: '', state: 'wait', place: null, alone: false, web: false, known: false, waiting: 0, blind: 0, drivers: [], came: () => { }, left: () => { }, said: () => { }, change: () => { }, moved: () => { } };
+export const friends = { name: '', state: 'wait', place: null, alone: false, web: false, known: false, me: '', waiting: 0, drivers: [], info: () => room?.info?.() || [], came: () => { }, left: () => { }, said: () => { }, change: () => { }, moved: () => { } };
 const TINT = { '#c22231': 'Red', '#f3f1ea': 'White', '#1d1f24': 'Black', '#1f6fc4': 'Blue', '#e9b53a': 'Yellow', '#2f7d4f': 'Green', '#a9afb5': 'Silver' }; export const carName = c => c === '#e8d6a4' ? 'Taxi' : TINT[c] ? TINT[c] + ' car' : 'Driver'; // what to call somebody who gave no name
 export const cleanName = s => String(s ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu, m => m === '\u200c' ? m : '').replace(/\s+/g, ' ').trimStart().slice(0, 16); // the zero-width non-joiner is part of Kurdish spelling
 const all = new Map(), greeted = new Map(), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); let room = null, me = '', hitN = 0, hitAt = 0, shoved = 0, sentAt = 0, last = '', lost = 0, sayN = 0, key = '', stood = null, tried = 0;
 const quiet = p => p?.catch?.(() => { }), paintOf = L => Array.isArray(L) && /^#[0-9a-f]{6}$/i.test(L[1]) ? L[1].toLowerCase() : '#c22231', nick = (n, c) => (typeof n === 'string' ? cleanName(n).trim() : '') || carName(c);
 
-function places(r) { // inside Claude everybody hears everybody, so the three places follow from what each player says: who is in, and since when the others are asking
-  const R = { place: null, waiting: 0, web: false, presence: p => r.presence(p), peers: () => r.peers(), connected: () => r.connected(), known: () => r.connected(), dead: () => false }; let ask = 0, at = 0, up = 0, down = 0;
-  const say = p => quiet(r.presence(p)), line = () => r.peers().filter(q => q.kind === 'viewer' && Number.isFinite(q.presence.ask)).sort((a, b) => (b.presence.in === 1) - (a.presence.in === 1) || a.presence.ask - b.presence.ask || (a.peer < b.peer ? -1 : 1));
-  R.drivers = () => line().filter(q => q.presence.in === 1).slice(0, PLACES).map(q => [0, q.presence.name, q.presence.look?.[1]]); R.enter = () => { if (R.place === null) { R.place = -1; ask = 0; } }; R.leave = () => { if (R.place === null) return; R.place = null; ask = 0; say({ ask: null, in: null, drive: null, say: null, hit: null }); };
-  R.step = now => {
-    if (!r.connected()) { if (up) down = now; up = 0; return; } if (!up) { up = now; if (R.place !== null && down && now - down > 8000) { R.place = -1; ask = 0; say({ ask: null, in: null, drive: null }); } }
-    const L = line(); R.waiting = Math.max(0, L.length - PLACES); if (R.place === null) return; if (!ask) { if (now - up > 1500) { ask = Math.max(Date.now(), ...L.map(q => q.presence.ask + 1)); at = now; say({ ask }); } return; } // first listen, then ask
-    const i = L.findIndex(q => q.sameTab); if (i < 0 || now - at < 600) return; if (i < PLACES) { if (R.place !== 0) { R.place = 0; say({ in: 1 }); } } else { if (R.place === 0) say({ in: null, drive: null }); R.place = i - PLACES + 1; }
-  };
-  return R;
-}
 export async function connect() {
-  let r = null; const c = window.claude; try { if (c) { r = await c.use?.('room'); if (r) { const end = () => { room = null; friends.state = 'off'; for (const k of [...all.keys()]) drop(k); friends.place = null; friends.change(); friends.moved(null, 0); }; r.onPeers(() => { }, end); r.onConnection(() => { }, end); r = places(r); } } else r = await (await import('./net.js')).webRoom(); } catch { }
+  let r = null; const c = window.claude; try { if (c) { r = await c.use?.('room'); if (r) { const end = () => { room = null; friends.state = 'off'; for (const k of [...all.keys()]) drop(k); friends.place = null; friends.change(); friends.moved(null, 0); }; r.onPeers(() => { }, end); r.onConnection(() => { }, end); r = seats(r); } } else { r = await (await import('./meet.js')).webRoom(); if (r) r = seats(r); } } catch { }
   if (!r) { friends.state = 'off'; friends.change(); return; } room = r; friends.web = r.web; r.change = settle; tell(); setInterval(settle, 400); settle();
 }
 function settle() { // notice a new standing at once, also while the page is out of sight
@@ -34,7 +25,7 @@ export const join = () => { if (room) { tried = performance.now(); room.enter();
 export function tell() { if (room) quiet(room.presence({ name: friends.name || null, look: [player.shape, player.paint] })); }
 export function say(i) { if (room) quiet(room.presence({ say: [i, ++sayN] })); }
 function send() { // a car that stands still is still there for the others: in the menu, on the map, or with the page out of sight
-  const t = performance.now(), off = document.hidden; if (!room || room.place !== 0 || (t - sentAt < 62 && !off)) return;
+  const t = performance.now(), off = document.hidden; if (!room || room.place !== 0 || (t - sentAt < (friends.web ? 110 : 62) && !off)) return; // the public services are free for everyone, so eight times a second is enough there
   const p = player, d = [r2(p.x), r2(p.y), r2(p.z), r3(wrap(p.h)), off ? 0 : r2(p.vx), off ? 0 : r2(p.vz), (p.brake ? 1 : 0) | (audio.horn && !off ? 2 : 0) | (off ? 4 : 0)], s = d.join(); if (s === last) return; last = s; sentAt = t; quiet(room.presence({ drive: [Math.round(t), ...d] }));
 }
 document.addEventListener('visibilitychange', send);
@@ -55,7 +46,7 @@ function push(g, x, z) { const t = performance.now(); if (!room || room.place !=
 function drop(k) { const g = all.get(k); if (!g) return; all.delete(k); friends.left(g); }
 
 function glide(g, dt, now) { // play the car back a moment late, so uneven arrivals still look smooth
-  g.delay += ((room?.place === 0 || !friends.web ? Math.max(110, Math.min(420, 95 + g.jit * 2.4)) : 460) - g.delay) * Math.min(1, dt * .8); const B = g.snaps, t = now - g.off - g.delay; if (!B.length) return; let i = B.length - 1; while (i > 0 && B[i][0] > t) i--; const a = B[i], b = B[i + 1]; let x, y, z, h, vx, vz;
+  g.delay += ((friends.web ? Math.max(175, Math.min(650, 155 + g.jit * 2.4)) : Math.max(110, Math.min(420, 95 + g.jit * 2.4))) - g.delay) * Math.min(1, dt * .8); const B = g.snaps, t = now - g.off - g.delay; if (!B.length) return; let i = B.length - 1; while (i > 0 && B[i][0] > t) i--; const a = B[i], b = B[i + 1]; let x, y, z, h, vx, vz;
   if (b && t >= a[0]) {
     const T_ = (b[0] - a[0]) / 1000, u = Math.min(1, (t - a[0]) / (b[0] - a[0] || 1)), far = Math.hypot(b[1] - a[1], b[3] - a[3]) > 25 + T_ * 75;
     if (far) { const q = u < .5 ? a : b; [, x, y, z, h, vx, vz] = q; g.solid = false; }
@@ -66,11 +57,11 @@ function glide(g, dt, now) { // play the car back a moment late, so uneven arriv
 }
 export function stepFriends(dt, driving) {
   const now = performance.now(); if (room) {
-    send(); const up = room.connected(); lost = up ? 0 : lost || now; friends.state = up ? 'live' : room.dead() ? 'off' : friends.state === 'live' && now - lost < 5000 ? 'live' : 'wait'; friends.known = room.known(); friends.blind = room.blind?.() || 0; friends.drivers = room.drivers().map(([, n, c]) => { const paint = paintOf([0, c]); return { name: nick(n, paint), paint }; });
-    const P = lost && now - lost > 5000 ? [] : room.peers(), seen = new Set(); for (const q of P) { if (q.sameTab) me = q.peer; if (q.sameTab || q.kind !== 'viewer') continue; seen.add(q.peer); take(q, now); } for (const k of [...all.keys()]) if (!seen.has(k)) drop(k);
+    send(); const up = room.connected(); lost = up ? 0 : lost || now; friends.state = up ? 'live' : room.dead() ? 'off' : friends.state === 'live' && now - lost < 5000 ? 'live' : 'wait'; friends.known = room.known(); friends.drivers = room.drivers().map(([, n, c]) => { const paint = paintOf([0, c]); return { name: nick(n, paint), paint }; });
+    const P = lost && now - lost > 5000 ? [] : room.peers(), seen = new Set(); for (const q of P) { if (q.sameTab) friends.me = me = q.peer; if (q.sameTab || q.kind !== 'viewer') continue; seen.add(q.peer); take(q, now); } for (const k of [...all.keys()]) if (!seen.has(k)) drop(k);
   }
   guests.length = 0; for (const g of all.values()) { glide(g, dt, now); if (guests.length < 40) guests.push(g); if (driving && !g.met) { g.met = true; const w = greeted.get(g.peer) || -1e9; greeted.set(g.peer, now); if (now - w > 60000) friends.came(g); } } guests.sort((a, b) => a.dist - b.dist);
-  const k = [friends.state, friends.place, friends.waiting, friends.known, friends.alone, friends.blind].join() + friends.drivers.map(d => d.name + d.paint).join() + '|' + guests.map(g => g.peer + g.name + g.paint + g.away).sort().join(); if (k !== key) { key = k; friends.change(); }
+  const k = [friends.state, friends.place, friends.waiting, friends.known, friends.alone, ...friends.info().map(s => Math.sign(s[1]))].join() + friends.drivers.map(d => d.name + d.paint).join() + '|' + guests.map(g => g.peer + g.name + g.paint + g.away).sort().join(); if (k !== key) { key = k; friends.change(); }
 }
 export const friend = id => all.get(id);
 export const ghostAll = () => { for (const g of all.values()) g.solid = false; };
