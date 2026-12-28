@@ -1,5 +1,9 @@
 # hawler-city-roaming-game
 
+[![Three cars driving up to the gate of the Citadel](game/cover.jpg)](https://valll476.github.io/hawler-city-roaming-game/)
+
+**Play it: https://valll476.github.io/hawler-city-roaming-game/**
+
 A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer a car seen from above at a slight angle and roam every street and neighbourhood around the Citadel.
 
 - the whole city: real streets, about 274,000 real building outlines, over a thousand place names in Kurdish and English
@@ -8,7 +12,20 @@ A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer
 - 92 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
 - a car radio with songs sung in Kurdish, Kurdish-style instrumentals, or your own songs
-- keyboard, gamepad, or one thumb on a phone; live driving with friends when it runs as a Claude artifact
+- keyboard, gamepad, or one thumb on a phone
+- three people drive together and see each other on the map; a fourth waits in line, watching them, until someone leaves
+
+## Playing together
+
+Open the same address and press Drive. The first three to come get the three places. Whoever comes next stands in line, watches the others drive, and starts by themselves as soon as a place is free. If someone is waiting and a driver does nothing for four minutes, the game asks them "Still driving?" and passes the place on when there is no answer.
+
+A word after `#` in the address, such as `…/hawler-city-roaming-game/#aram`, opens a separate city with three places of its own.
+
+There is no game server. The players find each other through the free [PeerJS](https://peerjs.com) meeting service, and after that their browsers talk straight to each other, so people in one game can find out each other's internet address (IP). If the service is down, everyone can still drive alone. The code is in `game/js/net.js`.
+
+## Put it on the web
+
+The page is made for GitHub Pages: in the repository's Settings, open Pages, choose the branch `main` and the folder `/ (root)`, and press Save.
 
 ## Play it on your computer
 
@@ -28,9 +45,10 @@ Then go to http://localhost:8123. Drive with W A S D or the arrow keys.
 | `game/data/` | The map in small text files, made by `tools/build.py`, `tools/places.py` and `tools/paths.py` |
 | `game/js/shapes.js`, `game/js/spans.js` | True outlines of the landmarks and the footbridges, made by `tools/shapes.py` and `tools/bridges.py` |
 | `game/js/lm-*.js` | The hand-made landmarks, built with the tools in `game/js/kit.js` |
+| `game/js/net.js`, `game/js/friends.js` | The three places, the line, and the other players' cars |
 | `game/radio/` | The music, made by `tools/music.py` and, for the sung songs, `tools/voice/` |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
-| `tools/check/` | Test scripts: loading, routes, two players, touch, speed, memory |
+| `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `places.js` and `play4.js` need the npm package `peer`, a meeting service to run locally |
 | `tools/map/` | Small tools for looking things up in the map data |
 
 World axes are x east, z south, y up, in metres from the Citadel (44.0092 E, 36.1912 N).
@@ -51,7 +69,7 @@ Overture removes old releases after a while. If the download fails, put a newer 
 
 ## Credits
 
-Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) is under the MIT licence.
+Real streets, buildings and outlines: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Microsoft and the [Overture Maps Foundation](https://overturemaps.org), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The files in `game/data/` and `game/js/shapes.js` are made from that data and stay under the same licence. Place names also come from the open Overture places list (Meta, Microsoft, Foursquare and others). [three.js](https://threejs.org) and [PeerJS](https://peerjs.com) are under the MIT licence.
 
 The singers on the radio are made by a computer from the open [AsoSoft recordings](https://github.com/AsoSoft/AsoSoft-TTS-Speech-Corpus-for-Central-Kurdish) of a real Kurdish voice (MIT licence, © 2022 AsoSoft; offered for research and non-commercial use). Tunes, words and playing are original. More in [tools/voice](tools/voice/README.md).
 
