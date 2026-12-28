@@ -1,10 +1,10 @@
-# hawler-city-roaming-game
+# عان دید دید
 
-[![Three cars driving up to the gate of the Citadel](game/cover.jpg)](https://valll476.github.io/hawler-city-roaming-game/)
+[![The game: cars driving up to the gate of the Citadel](game/cover.jpg)](https://valll476.github.io/hawler-city-roaming-game/)
 
 **Play it: https://valll476.github.io/hawler-city-roaming-game/**
 
-A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer a car seen from above at a slight angle and roam every street and neighbourhood around the Citadel.
+**عان دید دید** is a 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer a car seen from above at a slight angle and roam every street and neighbourhood around the Citadel.
 
 - the whole city: real streets, about 274,000 real building outlines, over a thousand place names in Kurdish and English
 - 218 km of real footpaths through the parks, with lamps, benches, ponds and playgrounds along them
