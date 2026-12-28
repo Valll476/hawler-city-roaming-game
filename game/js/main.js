@@ -3,6 +3,7 @@ import { initPlaces, stepLabels, kindOf, FILTERS } from './places.js';
 import { city, loadCity, nameOf, districtAt, route as findRoute, ground, nearest } from './city.js';
 import { world, initWorld, updateWorld, setTime, mats, buildingsNear, insideB } from './world.js';
 import { initLandmarks, stepLandmarks } from './landmarks.js';
+import { wash } from './lm-wash.js';
 import { initSky, stepSky } from './sky.js';
 import { tour, openTour, closeTour, tourCamera, initTour, step as tourStep } from './tour.js';
 import { U, lowDetail } from './mats.js';
@@ -12,7 +13,7 @@ import { people, initPeople, stepPeople, clearPeople } from './people.js';
 import { radio, STATIONS, now, songs, unlock, refresh, step as dial, station, power, volume, loadMine, addSongs, clearMine } from './radio.js';
 import { friends, friend, connect, tell, say, stepFriends, ghostAll, cleanName, join, quit, carName, PLACES, SAY } from './friends.js';
 import { initMap, addParks, mark, driven, drawMini, CityMap } from './map.js';
-import { audio, startAudio, setSound, engine, horn, beep, thud, chime } from './audio.js';
+import { audio, startAudio, setSound, engine, horn, beep, thud, chime, hiss } from './audio.js';
 import { VERSION } from './version.js';
 
 const $ = i => document.getElementById(i), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search); document.body.classList.toggle('touch', coarse);
@@ -265,7 +266,7 @@ async function boot(hot) {
   try { await loadCity(f => { $('bar').style.transform = `scaleX(${f})`; $('loadMsg').textContent = `Unfolding the city, ${Math.round(f * 100)}%`; }); } catch (e) { console.error(e); $('loadMsg').textContent = 'The city map could not be loaded. Reload the page to try again.'; return; }
   $('loadMsg').textContent = 'Raising the buildings'; await new Promise(r => setTimeout(r, 30)); initMap(); const d = hot?.v ? hot : saved, ok = d.v === city.nE;
   for (const k of ['traffic', 'time', 'cam', 'zoom', 'shape', 'paint', 'sound', 'people', 'ctl', 'gfx', 'labels', 'tilt', 'seenLook']) if (d[k] !== undefined) S[k] = d[k]; S.tilt = Math.max(20, Math.min(70, +S.tilt || 39)); $('tilt').value = S.tilt; if (d.v) $('stick').classList.add('used'); S.own = !!d.own; friends.name = cleanName(d.name).trim(); $('myName').value = friends.name; if (d.radio) Object.assign(radio, d.radio); $('vol').value = radio.vol * 100; await loadMine(); S.seenHelp = !!d.v; if (!(S.traffic in DENS)) S.traffic = 'light'; for (const l of city.landmarks) if (d.found?.includes(l.en)) { l.found = true; S.found.push(l.en); } if (ok && d.driven) unpack(d.driven);
-  world.quality = coarse ? .6 : 1; world.shadow = coarse ? 1024 : 2048; initDetail(coarse); initPlaces(); initWorld(renderer); initLandmarks(); initSky(); addParks(world.parks); traffic.honk = c => beep(Math.hypot(c.x - player.x, c.z - player.z)); traffic.bump = c => { if (Math.random() < .6) setTimeout(() => beep(6), 350); }; player.shape = S.shape; player.paint = S.paint; initCars(); initPeople(); initTour($('view'), () => S.mode === 'view'); setTime(S.time, true); cmap = new CityMap($('map'), (x, z, l) => { pick = describe(x, z, l); card(); });
+  world.quality = coarse ? .6 : 1; world.shadow = coarse ? 1024 : 2048; initDetail(coarse); initPlaces(); initWorld(renderer); initLandmarks(); initSky(); addParks(world.parks); wash.done = (a, b, c) => { toast(a, b, c, true); chime(); }; wash.sound = hiss; traffic.honk = c => beep(Math.hypot(c.x - player.x, c.z - player.z)); traffic.bump = c => { if (Math.random() < .6) setTimeout(() => beep(6), 350); }; player.shape = S.shape; player.paint = S.paint; initCars(); initPeople(); initTour($('view'), () => S.mode === 'view'); setTime(S.time, true); cmap = new CityMap($('map'), (x, z, l) => { pick = describe(x, z, l); card(); });
   if (ok && d.p) placePlayer(d.p[0], d.p[1], d.p[2], d.p[3]); else toRoad(-90, 330, true); V.yaw = player.h; V.y = player.y; apply(); quality(); radio.change(); stats(); mode('title'); window.claude?.hot?.snapshot?.(() => S.mode === 'title' ? saved : state()); requestAnimationFrame(frame); connect(); friends.change();
 }
 addEventListener('pagehide', save); $('swatches').innerHTML = PAINT.map(([c, n]) => `<button type="button" data-opt="paint" data-val="${c}" aria-label="${n}" title="${n}" style="--c:${c}"></button>`).join(''); $('shapes').innerHTML = SHAPES.slice(0, 5).map((s, i) => `<button type="button" data-opt="shape" data-val="${i}">${s.name}</button>`).join('');

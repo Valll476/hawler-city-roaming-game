@@ -137,10 +137,11 @@ function initFx() {
     smoke(p, n) { acc += n; while (acc > 1) { acc--; const [x, z] = wheelPos(p, Math.random() < .5 ? 1 : -1); emit(x, p.y + .3, z, p.vx * .1, .7, p.vz * .1, 1, 1.2 + Math.random(), .85, .85, .85, .2); } },
     puff(x, y, z) { emit(x + (Math.random() - .5) * .8, y, z + (Math.random() - .5) * .3, .5 + Math.random() * .4, 1.1 + Math.random() * .6, .2, 2.4, .5 + Math.random() * .4, .82, .8, .78, .2); },
     sparks(x, y, z, v) { for (let i = 0; i < Math.min(16, v * 1.6); i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * v * .5; emit(x, y, z, Math.cos(a) * s, 2 + Math.random() * 3, Math.sin(a) * s, .35 + Math.random() * .3, .16, 2.4, 1.6, .7, 1); } },
-    step(dt, k) { pts.material.uniforms.k.value = k; for (let i = 0; i < PN; i++) { if (P.l[i] <= 0) { P.c[i * 4 + 3] = 0; continue; } P.l[i] -= dt; const f = Math.max(0, P.l[i] / P.d[i]), sp = P.c[i * 4] > 1.5; for (let j = 0; j < 3; j++) P.p[i * 3 + j] += P.v[i * 3 + j] * dt; if (sp) P.v[i * 3 + 1] -= 12 * dt; else P.s[i] += dt * 2.6; P.c[i * 4 + 3] = sp ? f : Math.min(P.c[i * 4 + 3], f * .4); } for (const a of ['position', 'c', 's']) pg.attributes[a].needsUpdate = true; }
+    mist: emit, step(dt, k) { pts.material.uniforms.k.value = k; for (let i = 0; i < PN; i++) { if (P.l[i] <= 0) { P.c[i * 4 + 3] = 0; continue; } P.l[i] -= dt; const f = Math.max(0, P.l[i] / P.d[i]), sp = P.c[i * 4] > 1.5; for (let j = 0; j < 3; j++) P.p[i * 3 + j] += P.v[i * 3 + j] * dt; if (sp) P.v[i * 3 + 1] -= 12 * dt; else P.s[i] += dt * 2.6; P.c[i * 4 + 3] = sp ? f : Math.min(P.c[i * 4 + 3], f * .4); } for (const a of ['position', 'c', 's']) pg.attributes[a].needsUpdate = true; }
   };
 }
-export const puff = (x, y, z) => fx.puff(x, y, z);
+export const puff = (x, y, z) => fx.puff(x, y, z), mist = (...a) => fx.mist(...a);
+export function shine(on) { pm.mat.roughness = on ? .1 : .34; pm.mat.metalness = on ? .3 : .15; pm.mat.envMapIntensity = on ? 1.5 : 1; } // fresh from the car wash
 export const stepFx = (dt, k) => fx.step(dt, k);
 
 // ---------------------------------------------------------------- traffic

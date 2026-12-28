@@ -96,6 +96,7 @@ from shapely.geometry import Polygon, Point
 from shapely.strtree import STRtree
 polys, hs = [], []
 for f in os.listdir(f"{OUT}/b"):
+    if not f.endswith(".csv"): continue
     tx, ty = map(int, f[:-4].split("_"))
     for row in open(f"{OUT}/b/{f}").read().split("\n")[1:]:
         if not row: continue

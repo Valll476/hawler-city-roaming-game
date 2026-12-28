@@ -1,4 +1,4 @@
-7d2995691f
+cebde82424
 js/version.js
 js/audio.js
 js/cars.js
@@ -25,6 +25,7 @@ js/lm-rising.js
 js/lm-service.js
 js/lm-towers.js
 js/lm-towns.js
+js/lm-wash.js
 js/main.js
 js/map.js
 js/mats.js

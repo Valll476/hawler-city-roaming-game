@@ -9,7 +9,7 @@ A 3D driving game on the real street map of Hawler (Erbil), Kurdistan. You steer
 - the whole city: real streets, about 274,000 real building outlines, over a thousand place names in Kurdish and English
 - 218 km of real footpaths through the parks, with lamps, benches, ponds and playgrounds along them
 - 30 real footbridges over the big roads, with their stairs and people walking across
-- 92 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
+- 93 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
 - traffic off, light or busy; day, sunset and night; people on the streets
 - look around by dragging the picture, from the rooftops down to the street, with the real mountains on the horizon
 - a car radio with live Kurdish stations, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
