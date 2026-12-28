@@ -44,7 +44,7 @@ function service([name, url, user, pass], n, uid, got, change) { // it counts as
 export async function webRoom() {
   if (!window.WebSocket) return null; if (/^(localhost|127\.|\[)/.test(location.hostname) && !window.__net && !/[?&]live\b/.test(location.search)) return null; // a copy on your own computer plays alone, so it never takes a place from the players on the web; ?live joins them
   const uid = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join(''), folk = new Map(), gone = new Map(), R = { web: true, change: () => { } };
-  let mine = {}, seq = 1, helloAt = 0, last = now(), echo = 0, first = 0, down = now(), lapsed = 0, mute = false, soon = 0, best = [], bestAt = -1e9, idle = 0;
+  let mine = {}, seq = 1, helloAt = 0, last = now(), wall = Date.now(), echo = 0, first = 0, down = now(), lapsed = 0, mute = false, soon = 0, best = [], bestAt = -1e9, idle = 0;
   const on = () => mine.ask != null && !lapsed && !mute, full = () => ['h', seq, mine], up = () => lines.some(L => L.up), news = () => { if (!soon) soon = setTimeout(() => { soon = 0; R.change(); }); };
   function got(L, id, txt) { // this comes from other people's devices, so nothing in it is trusted; friends.js checks the numbers and names
     const t = now(); awake(t); let m; try { m = JSON.parse(txt); } catch { return; } if (!Array.isArray(m)) return; const [k, q, pr] = m; if (id === uid) { if (k !== 'w') { echo = t; L.own(m); } return; } if (!/^[0-9a-f]{16}$/.test(id)) return; let e = folk.get(id);
@@ -59,7 +59,8 @@ export async function webRoom() {
   function change(L) { const t = now(); bestAt = -1e9; if (L.up) { if (!lines.some(l => l.up && l !== L)) { first = t; for (const e of folk.values()) e.heard = t; for (const l of lines) if (l !== L) l.wake(); } if (on()) L.say(full()); } else { for (const e of folk.values()) e.via.delete(L); if (!up()) down = t; } news(); }
   const lines = (window.__net || SERVICES).map((s, n) => service(s, n, uid, got, change)); // tests bring services of their own
   function hello() { helloAt = now(); for (const L of lines) L.say(full()); }
-  function awake(t) { if (t - last > 9000) { if (on()) lapsed = 1; // from here on nothing is said until seats.js has asked for a place again
+  function awake(t) { const w = Date.now(), nap = t - last > 9000 || w - wall > 9000; wall = w; if (nap) { // the wall clock too: on an iPhone the other one stands still while the screen is locked
+    if (on()) lapsed = 1; // from here on nothing is said until seats.js has asked for a place again
     folk.clear(); last = t; for (const L of lines) L.wake(); } last = t; } // this page slept, a phone in a pocket: listen again before doing anything
   function quick() { // the quickest service for each of the others, usually one for all
     const t = now(); if (t - bestAt < 500) return best; bestAt = t; const S = new Set(); for (const e of folk.values()) { let b = null, c = 0; for (const [L, s] of e.via) { if (!L.up || t - s > 9000) continue; const k = L.ms + Math.max(0, L.lag() - 2 * L.ms - 300) + (best.includes(L) ? 0 : 40); if (!b || k < c) { b = L; c = k; } } if (b) S.add(b); } return best = [...S];
