@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
 import { fromTop, city, text, ground, near, edgesNear, nearest, degree, at, outside, MOUND } from './city.js';
-import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat } from './mats.js';
+import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat, shadeMat } from './mats.js';
 import { sunAt } from './clock.js';
 import SHAPES from './shapes.js';
 
@@ -35,7 +35,7 @@ const UP = [0, 1, 0];
 // ---------------------------------------------------------------- lights and sky
 const sun = new T.DirectionalLight(0xffffff, 3), hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1);
 const TIMES = {
-  day: { sun: [0xffecd0, 3.0, [-.55, .82, .42]], hemi: [0xb4d0f0, 0xb8956f, 1.15], bg: 0xc0d2dd, top: 0x3a7cc6, glow: [.30, .27, .20], night: 0, exp: .92 },
+  day: { sun: [0xffeed6, 3.9, [-.55, .82, .42]], hemi: [0xaeccf2, 0xb8956f, 1.12], bg: 0xc0d2dd, top: 0x3a7cc6, glow: [.30, .27, .20], night: 0, exp: 1.0 },
   sunset: { sun: [0xffb478, 3.4, [-.88, .46, .30]], hemi: [0x86a8e4, 0x8d7d74, 1.35], bg: 0xdcab8c, top: 0x4d609f, glow: [1.0, .40, .10], night: .34, exp: .98 },
   night: { sun: [0x93abe6, .75, [.45, .9, .35]], hemi: [0x3f5490, 0x4a3b3a, .95], bg: 0x18213e, top: 0x070b1c, glow: [.05, .06, .09], night: 1, exp: 1.12 }
 };
@@ -60,7 +60,7 @@ function mixTime(k) { aim(); toward(L, G, k); U.uSkyA.value.copy(L.bg); U.uSkyB.
 let plane;
 export function initWorld(renderer) {
   world.r = renderer;
-  Object.assign(M, { ground: groundMat(false), area: groundMat(true), mound: moundMat(), road: roadMat(false), walk: roadMat(true), bld: buildMat(), prop: propMat(), propCut: propMat({ cut: true }), propLit: propMat({ lit: true }) });
+  Object.assign(M, { ground: groundMat(false), area: groundMat(true), mound: moundMat(), road: roadMat(false), walk: roadMat(true), bld: buildMat(), prop: propMat(), propCut: propMat({ cut: true }), leaf: propMat({ cut: true, leaf: 1 }), palm: propMat({ cut: true, leaf: 2, side: T.DoubleSide }), propLit: propMat({ lit: true }) });
   M.mask = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilZPass: T.ReplaceStencilOp });
   M.wall = roadMat(false, true); M.wall.side = T.DoubleSide;
   scene.add(sun, sun.target, hemi); sun.castShadow = true; sun.shadow.mapSize.set(world.shadow, world.shadow); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35;
@@ -222,7 +222,7 @@ const PAL = {
 };
 const col = {}; for (const k in PAL) col[k] = PAL[k].map(h => { const c = new T.Color('#' + h); return [c.r, c.g, c.b]; });
 const BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
-const TANK = [lin('#c9382e'), lin('#2f6fb0'), lin('#e9e6df'), lin('#e9e6df'), lin('#8d9296')], GOLD = lin('#c99a34'), TURQ = lin('#2f9aa0'), DOMEB = lin('#3f6fa8'), WHITE = lin('#efe9dc');
+const HUT = [lin('#2d5a4a'), lin('#5a3a28'), lin('#7d8a92'), lin('#34506e'), lin('#6b2f2a')], TANK = [lin('#c9382e'), lin('#2f6fb0'), lin('#e9e6df'), lin('#e9e6df'), lin('#8d9296')], GOLD = lin('#c99a34'), TURQ = lin('#2f9aa0'), DOMEB = lin('#3f6fa8'), WHITE = lin('#efe9dc');
 function box(G, cx, y, cz, a, b, h, r, c, flag = -1) {
   const ca = Math.cos(r), sa = Math.sin(r), P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [cx + u * ca - v * sa, cz + u * sa + v * ca]);
   const t = G.n; for (const p of P) G.v({ p: [p[0], y + h, p[1]], n: UP, c, aB: [0, 0, 20, 0], aH: [flag] }); G.quad(t + 3, t + 2, t + 1, t);
@@ -237,28 +237,34 @@ function lathe(G, x, y, z, prof, c, seg = 12, flag = -1) { // prof: [r, h] from 
 const dome = (r, sq = 1, n = 6) => { const o = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI / 2; o.push([Math.max(.02, Math.cos(a) * r), Math.sin(a) * r * sq]); } o.push([.12, r * sq], [.02, r * sq + 1.6]); return o; };
 function minaret(G, x, y, z, H, c, cap) { const r = 1.25; lathe(G, x, y, z, [[r * 1.3, 0], [r * 1.2, H * .18], [r, H * .2], [r * .85, H * .66], [r * 1.7, H * .7, cap], [r * 1.7, H * .73, WHITE], [r * .7, H * .735], [r * .62, H * .87], [r * .95, H * .88, cap], [.1, H], [.02, H + 1.2, GOLD]], c, 10); }
 
+const SS = { p: 3, aS: 3 }; let shadeG;
+function skirt(S, X, Z, n) { // a strip of shade round the foot of a house
+  const v = S.n; for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, b = (i + 1) % n; let ax = X[i] - X[a], az = Z[i] - Z[a], bx = X[b] - X[i], bz = Z[b] - Z[i]; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; let mx = -az - bz, mz = ax + bx; const q = Math.max(.45, (mx * mx + mz * mz) / 2), y = ground(X[i], Z[i]) + .15; mx *= 1.7 / q; mz *= 1.7 / q; S.v({ p: [X[i], y, Z[i]], aS: [0, 0, 0] }); S.v({ p: [X[i] + mx, y, Z[i] + mz], aS: [1, 0, 0] }); }
+  for (let i = 0; i < n; i++) { const a = v + i * 2, b = v + (i + 1) % n * 2; S.quad(a, b, b + 1, a + 1); }
+}
 function* bldMesh(list) {
-  const G = new Geo(BS); let cnt = 0;
+  const G = new Geo(BS), S = new Geo(SS); let cnt = 0;
   for (const b of list) {
     const { X, Z, n } = b, R = rnd(b.id * 7 + ((b.x0 * 13) | 0)), sd = Math.floor(R() * 251) / 251, k = b.k, pal = b.town ? b.town.c : col[k], c = pal[(sd * pal.length) | 0], H = b.h, hh = k === 16 ? H + 40 : H, br = .9 + R() * .18, wc = [c[0] * br, c[1] * br, c[2] * br];
-    let g = 1e9; for (let i = 0; i < n; i++) g = Math.min(g, ground(X[i], Z[i])); b.y = g; if (b.gone) continue; const roof = k === 8 || k === 9 ? H : H - (k === 1 || k === 10 ? 1 : .7); let u = sd * 9;
+    let g = 1e9; for (let i = 0; i < n; i++) g = Math.min(g, ground(X[i], Z[i])); b.y = g; if (b.gone) continue; if (k !== 8) skirt(S, X, Z, n); const roof = k === 8 || k === 9 ? H : H - (k === 1 || k === 10 ? 1 : .7); let u = sd * 9;
     if (k === 8) { for (let i = 0; i < n; i++) box(G, X[i], g, Z[i], .15, .15, H, 0, [.6, .6, .6]); }
     else for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; const N = [-dz / l, 0, dx / l], v = G.n, m = k === 16 ? Math.max(1, Math.round(l / 4.1)) * 4.1 : l; if (k === 16 && !i) u = 0;
+      const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; const N = [-dz / l, 0, dx / l], v = G.n, bay = k === 16 ? 4.1 : k === 0 ? 3 + sd * .9 : k === 2 || k === 5 ? 2.9 : 0, few = bay && k !== 16 && l < 1.3, m = !bay || few ? l : Math.max(1, Math.round(l / bay)) * bay; if (k === 16 && !i) u = 0; if (bay && k !== 16) u = Math.ceil(u / bay + .01) * bay - (few ? l / 2 : 0); // whole windows on every wall, none round a corner
       G.v({ p: [X[i], g + H, Z[i]], n: N, c: wc, aB: [u, H, k, sd], aH: [hh] }); G.v({ p: [X[i], g - .3, Z[i]], n: N, c: wc, aB: [u, 0, k, sd], aH: [hh] });
       G.v({ p: [X[j], g - .3, Z[j]], n: N, c: wc, aB: [u + m, 0, k, sd], aH: [hh] }); G.v({ p: [X[j], g + H, Z[j]], n: N, c: wc, aB: [u + m, H, k, sd], aH: [hh] }); G.quad(v, v + 1, v + 2, v + 3); u += m;
     }
     const rc = k === 7 ? [c[0] * .95, c[1] * .95, c[2] * .92] : k === 3 ? wc : [.43 + sd * .15, .39 + sd * .135, .33 + sd * .12], v0 = G.n, P = [];
-    for (let i = 0; i < n; i++) { G.v({ p: [X[i], g + roof, Z[i]], n: UP, c: rc, aB: [0, 0, k, sd], aH: [-1] }); P.push(new T.Vector2(X[i], -Z[i])); }
+    let li = 0, ll = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > ll) { ll = l; li = i; } }
+    const j = (li + 1) % n, dx = (X[j] - X[li]) / ll, dz = (Z[j] - Z[li]) / ll, ix = dz, iz = -dx;
+    for (let i = 0; i < n; i++) { G.v({ p: [X[i], g + roof, Z[i]], n: UP, c: rc, aB: [(X[i] - X[li]) * dx + (Z[i] - Z[li]) * dz + .11, (X[i] - X[li]) * ix + (Z[i] - Z[li]) * iz + .07, k, sd], aH: [-1] }); P.push(new T.Vector2(X[i], -Z[i])); }
     if (n === 4) G.quad(v0, v0 + 1, v0 + 2, v0 + 3); else for (const t of T.ShapeUtils.triangulateShape(P, [])) G.tri(v0 + t[0], v0 + t[1], v0 + t[2]);
     if (b.tile) { tiled(G, b.tile, g + H - .12, b.town.t[(sd * 7919 | 0) % b.town.t.length], k !== 16 && sd < .5); if (++cnt % 60 === 0) yield; continue; }
     // things on the roof
-    let li = 0, ll = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > ll) { ll = l; li = i; } }
-    const j = (li + 1) % n, dx = (X[j] - X[li]) / ll, dz = (Z[j] - Z[li]) / ll, ix = dz, iz = -dx, an = Math.atan2(dz, dx), W = Math.min(b.x1 - b.x0, b.z1 - b.z0);
+    const an = Math.atan2(dz, dx), W = Math.min(b.x1 - b.x0, b.z1 - b.z0);
     const on = (a, d) => [X[li] + dx * a + ix * d, Z[li] + dz * a + iz * d];
     if ((k === 0 || k === 2 || k === 7) && ll > 6 && W > 6 && H > 3) {
-      if (k !== 7 && H > 5) { const [x, z] = on(2.4 + sd * .6, 2.1); box(G, x, g + roof, z, 1.6, 1.4, 2.4, an, [wc[0] * .97, wc[1] * .97, wc[2] * .97]); }
-      if (k !== 7) { const nT = 1 + (R() * 2.2 | 0); for (let q = 0; q < nT; q++) { const [x, z] = on(ll - 1.5 - q * 1.7, 1.4 + R() * .5); const tc = TANK[(R() * TANK.length) | 0]; if (R() < .55) lathe(G, x, g + roof + .35, z, [[.62, 0], [.62, 1.15], [.5, 1.3], [.02, 1.32]], tc, 8); else box(G, x, g + roof + .35, z, .62, .55, 1.05, an, tc); } }
+      if (k !== 7 && H > 5) { const [x, z] = on(2.4 + sd * .6, 2.1), dr = HUT[(sd * 53 | 0) % HUT.length]; box(G, x, g + roof, z, 1.6, 1.4, 2.4, an, [wc[0] * .97, wc[1] * .97, wc[2] * .97]); box(G, x, g + roof + 2.4, z, 1.78, 1.58, .16, an, [.60, .58, .54]); box(G, x + dx * 1.6, g + roof, z + dz * 1.6, .05, .46, 1.95, an, dr); box(G, x + ix * 1.4, g + roof + 1.25, z + iz * 1.4, .5, .04, .6, an, [.07, .09, .11]); } // the stairs come out here
+      if (k !== 7) { const nT = 1 + (R() * 2.2 | 0); for (let q = 0; q < nT; q++) { const [x, z] = on(ll - 1.5 - q * 1.7, 1.4 + R() * .5); const tc = TANK[(R() * TANK.length) | 0]; if (R() < .55) lathe(G, x, g + roof + .35, z, [[.62, 0], [.62, 1.12], [.46, 1.28], [.17, 1.33], [.17, 1.41], [.01, 1.42]], tc, 10); else { box(G, x, g + roof + .35, z, .62, .55, 1.05, an, tc); box(G, x, g + roof + 1.4, z, .22, .22, .07, an, [tc[0] * .7, tc[1] * .7, tc[2] * .7]); } box(G, x, g + roof, z, .5, .5, .35, an, [.16, .15, .14]); } }
       if (R() < .45 && k !== 7) { const [x, z] = on(ll * .55, 1.6); box(G, x, g + roof, z, .55, .4, .7, an, [.78, .78, .76]); }
     }
     if (k === 1 || k === 10 || k === 5 || k === 16 || (k === 2 && ll > 16)) { const m = k === 10 ? 9 : 4; for (let q = 0; q < m; q++) { const [x, z] = on(ll * (.2 + .6 * R()), W * (.2 + .45 * R())); box(G, x, g + roof, z, 1 + R() * 2.2, .8 + R() * 1.6, 1 + R() * 1.6, an, [.66, .66, .65]); } }
@@ -272,7 +278,7 @@ function* bldMesh(list) {
     if (k === 6) { const [x, z] = on(ll * .12 + 1, 1.8); box(G, x, g, z, 1.8, 1.8, H + 7, an, wc); box(G, x, g + H + 7, z, .13, .13, 2.6, an, GOLD); box(G, x, g + H + 8.5, z, .75, .13, .25, an, GOLD); }
     if (++cnt % 60 === 0) yield;
   }
-  if (!G.ix.length) return null; const m = new T.Mesh(G.build(), M.bld); m.castShadow = m.receiveShadow = true; return m;
+  if (!G.ix.length) return null; const m = new T.Mesh(G.build(), M.bld); m.castShadow = m.receiveShadow = true; if (S.ix.length) { const s = new T.Mesh(S.build(), shadeMat); s.renderOrder = 2; s.matrixAutoUpdate = false; m.add(s); } return m;
 }
 
 // ---------------------------------------------------------------- props: trees, lamps, parked cars
@@ -294,23 +300,30 @@ const BARK = lin('#6b5238'); let treeG, lampG, poolG;
 function initTrees() {
   treeG = [
     propGeo(G => { cyl(G, 0, 0, 0, .2, .14, 2.4, BARK); blob(G, 0, 3.6, 0, 1.9, .85, lin('#6f8f42'), 3); blob(G, .9, 3.1, .5, 1.2, .85, lin('#5f8038'), 5); blob(G, -.8, 3.2, -.6, 1.25, .85, lin('#7a9a4a'), 8); blob(G, .3, 4.7, -.4, 1.15, .8, lin('#8aab55'), 6); blob(G, -.5, 3.0, .95, 1.0, .85, lin('#658640'), 2); }),
-    propGeo(G => { cyl(G, 0, 0, 0, .16, .12, 1.4, BARK); blob(G, 0, 4.1, 0, 1.15, 2.6, lin('#55793f'), 11); blob(G, .1, 6.4, -.05, .72, 2.3, lin('#688f4a'), 4); }),
+    propGeo(G => { // cypress: one tall flame
+      cyl(G, 0, 0, 0, .16, .12, 1.1, BARK, 5); const c = lin('#5c7a45'), Q = [[.75, .25], [1.1, .72], [1.9, 1.0], [3.1, 1.08], [4.4, .94], [5.7, .66], [6.8, .34], [7.7, .04]], n = 9, v = G.n, R = rnd(11);
+      Q.forEach(([y, r], i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], sl = -(b[1] - a[1]) / (b[0] - a[0]); for (let k = 0; k <= n; k++) { const t = (k % n) / n * 6.2832, q = r * (k === n ? 1 : .92 + R() * .16), l = Math.hypot(1, sl), s = .62 + .06 * i; G.v({ p: [Math.cos(t) * q, y, Math.sin(t) * q], n: [Math.cos(t) / l, sl / l, Math.sin(t) / l], aC: [c[0] * s, c[1] * s, c[2] * s], aP: [1] }); } });
+      for (let i = 0; i < Q.length - 1; i++) for (let k = 0; k < n; k++) { const a = v + i * (n + 1) + k; G.quad(a, a + n + 1, a + n + 2, a + 1); }
+    }),
     propGeo(G => { // date palm
       cyl(G, 0, 0, 0, .28, .2, 6, lin('#8a6d4a'), 7); const c = lin('#6d8f3e');
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) {
-        const a = (i + r * .5) / 9 * 6.2832, ca = Math.cos(a), sa = Math.sin(a), up = r ? 1.1 : .35, len = r ? 2.2 : 2.9, pts = [[0, 0], [len * .4, up * .8], [len * .75, up * .5], [len, -.7 + up * .3]];
-        for (let k = 0; k < 3; k++) { const w0 = [.12, .42, .36][k], w1 = [.42, .36, .04][k], v = G.n, s = .75 + .3 * k / 3; for (const [q, w] of [[pts[k], -w0], [pts[k], w0], [pts[k + 1], w1], [pts[k + 1], -w1]]) G.v({ p: [ca * q[0] - sa * w, 6 + q[1], sa * q[0] + ca * w], n: UP, aC: [c[0] * s, c[1] * s, c[2] * s], aP: [1] }); G.quad(v, v + 1, v + 2, v + 3); G.ix.push(v, v + 2, v + 1, v, v + 3, v + 2); }
+      for (let i = 0; i < 16; i++) { // the fronds: bent strips, folded along the rib; the shader cuts them into leaflets
+        const r = i & 1, a = i / 16 * 6.2832, ca = Math.cos(a), sa = Math.sin(a), up = r ? 1.55 : .85, len = r ? 2.35 : 3.0, N = 6, v = G.n;
+        for (let k = 0; k <= N; k++) { const t = .03 + .97 * k / N, x = len * t * (1 - .12 * t), y = 6 + up * Math.sin(t * 2.5) * .9 - t * t * (r ? 1.0 : 1.6), w = Math.min(x * .19, .08 + .62 * Math.sin(Math.PI * Math.min(1, .12 + t * .86))), s = .66 + .42 * t; for (const o of [-1, 0, 1]) { const px = x + Math.abs(o) * w * .1, z = o * w; G.v({ p: [ca * px - sa * z, y - Math.abs(o) * w * .42, sa * px + ca * z], n: [-sa * o * .38 + ca * .1, .9, ca * o * .38 + sa * .1], aC: [c[0] * s, c[1] * s, c[2] * s], aP: [1] }); } }
+        for (let k = 0; k < N; k++) for (const o of [0, 1]) { const q = v + k * 3 + o; G.quad(q, q + 1, q + 4, q + 3); }
       }
+      for (let i = 0; i < 5; i++) { const a = i * 1.257; pbox(G, Math.cos(a) * .3, 5.55, Math.sin(a) * .3, .09, .34, .09, lin('#a8662a')); } // dates
     })];
   lampG = propGeo(G => { const c = lin('#8a8d8f'); cyl(G, 0, 0, 0, .1, .07, 8, c, 5); pbox(G, 0, 7.9, .95, .05, .09, 1, c); pbox(G, 0, 7.8, 1.85, .16, .1, .4, [1, .88, .62], 2); });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); g.setAttribute('aQ', new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
   g.setAttribute('aC', new T.BufferAttribute(new Float32Array(Array(4).fill([1, .66, .3]).flat().map(v => v * .55)), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); poolG = g;
+  shadeG = new T.BufferGeometry(); shadeG.setAttribute('position', new T.BufferAttribute(new Float32Array([-1.45, 0, -3, 1.45, 0, -3, 1.45, 0, 3, -1.45, 0, 3]), 3)); shadeG.setAttribute('aS', new T.BufferAttribute(new Float32Array([-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]), 3)); shadeG.setIndex([0, 2, 1, 0, 3, 2]);
 }
 const inRing = (R, x, y) => { let s = false; for (let a = 0, b = R.length - 1; a < R.length; b = a++) if ((R[a].y > y) !== (R[b].y > y) && x < (R[b].x - R[a].x) * (y - R[a].y) / (R[b].y - R[a].y) + R[a].x) s = !s; return s; };
 const insideB = (b, x, z, m) => { if (x < b.x0 - m || x > b.x1 + m || z < b.z0 - m || z > b.z1 + m) return false; let s = false; const { X, Z, n } = b; for (let a = 0, q = n - 1; a < n; q = a++) { if ((Z[a] > z) !== (Z[q] > z) && x < (X[q] - X[a]) * (z - Z[a]) / (Z[q] - Z[a]) + X[a]) s = !s; if (m) { const ex = X[q] - X[a], ez = Z[q] - Z[a]; let t = ((x - X[a]) * ex + (z - Z[a]) * ez) / (ex * ex + ez * ez || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; if (Math.hypot(x - X[a] - ex * t, z - Z[a] - ez * t) < m) return true; } } return s; };
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _s = new T.Vector3(), _p = new T.Vector3(), _col = new T.Color(), NRX = {};
 export function inst(geo, mat, list, tint) { // list: x,y,z,rot,scale,(color)
-  const m = new T.InstancedMesh(geo, mat, list.length); for (let i = 0; i < list.length; i++) { const l = list[i]; _q.setFromAxisAngle(T.Object3D.DEFAULT_UP, l[3]); m.setMatrixAt(i, _m.compose(_p.set(l[0], l[1], l[2]), _q, _s.set(l[4], l[4] * (l[6] || 1), l[4]))); if (tint) m.setColorAt(i, _col.set(l[5])); } m.computeBoundingSphere(); return m;
+  const m = new T.InstancedMesh(geo, mat, list.length); for (let i = 0; i < list.length; i++) { const l = list[i]; _q.setFromAxisAngle(T.Object3D.DEFAULT_UP, l[3]); if (l.lean) _q.premultiply(l.lean); m.setMatrixAt(i, _m.compose(_p.set(l[0], l[1], l[2]), _q, _s.set(l[4], l[4] * (l[6] || 1), l[4]))); if (tint) m.setColorAt(i, _col.set(l[5])); } m.computeBoundingSphere(); return m;
 }
 export const CARCOL = ['#f2f1ec', '#f2f1ec', '#f2f1ec', '#ecebe6', '#dcdcd8', '#b9bcbf', '#8d9195', '#3a3c40', '#24262a', '#7d1f22', '#2c4a72', '#c7b48f'];
 // is this spot free of water, pitches and car parks?
@@ -352,9 +365,11 @@ function* propMeshes(cx, cz, blds, nbr) {
     const i0 = Math.ceil(Math.max(a.x0, x0) / 2.7), i1 = Math.min(a.x1, x0 + CH) / 2.7 - 1, j0 = Math.ceil(Math.max(-a.y1, z0) / 11 - .7), j1 = Math.min(-a.y0, z0 + CH) / 11 - .7; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (R() < .42) continue; const x = (i + .47) * 2.7, z = (j + .725) * 11; if (++n % 60 === 0) yield; if (inRing(a.ring, x - 1.2, -z - 2.6) && inRing(a.ring, x + 1.2, -z + 2.6) && inRing(a.ring, x + 1.2, -z - 2.6) && inRing(a.ring, x - 1.2, -z + 2.6) && off(x, z, 2) && free(x, z, 2.4)) bays.push([x, z]); }
   }
   const most = 230 * world.quality, keep = Math.min(1, most / (bays.length || 1)); for (const [x, z] of bays) if (R() < keep) cars.push({ x: x + (R() - .5) * .2, z: z + (R() - .5) * .5, y: ground(x, z) + .03, r: (R() < .5 ? 0 : Math.PI) + (R() - .5) * .05, t: (R() * R() * 5) | 0, c: CARCOL[(R() * CARCOL.length) | 0] }); yield;
-  const out = []; tr.forEach((l, i) => { if (l.length) { const m = inst(treeG[i], M.propCut, l, true); m.castShadow = m.receiveShadow = true; out.push(m); } }); yield;
+  const out = []; tr.forEach((l, i) => { if (l.length) { const m = inst(treeG[i], i < 2 ? M.leaf : M.palm, l, true); m.castShadow = m.receiveShadow = true; out.push(m); } }); yield;
+  for (const p of pools) { const x = p[0], z = p[2], r = p[4] * .6; if (Math.abs(x) > 330 || Math.abs(z) > 330) continue; const gx = (ground(x + r, z) - ground(x - r, z)) / (2 * r), gz = (ground(x, z + r) - ground(x, z - r)) / (2 * r); if (Math.abs(gx) + Math.abs(gz) > .004) { p.lean = new T.Quaternion().setFromUnitVectors(T.Object3D.DEFAULT_UP, _v.set(-gx, 1, -gz).normalize()); p[1] = Math.max(p[1], (ground(x + r, z) + ground(x - r, z) + ground(x, z + r) + ground(x, z - r)) / 4 + .22); } } // light lies on the slope
   if (lamps.length) { const m = inst(lampG, M.prop, lamps); out.push(m); const p = inst(poolG, poolMat, pools); p.renderOrder = 3; p.userData.pool = true; out.push(p); }
-  if (cars.length && world.carGeo) for (let t = 0; t < 5; t++) { const l = cars.filter(c => c.t === t); if (l.length) { const m = inst(world.carGeo[t], M.prop, l.map(c => [c.x, c.y, c.z, c.r, 1, c.c]), true); m.castShadow = m.receiveShadow = true; out.push(m); } }
+  if (cars.length && world.carGeo) for (let t = 0; t < 5; t++) { const l = cars.filter(c => c.t === t); if (l.length) { const m = inst(world.carGeo[t], world.carMat[t], l.map(c => [c.x, c.y, c.z, c.r, 1, c.c]), true); m.castShadow = m.receiveShadow = true; out.push(m); } }
+  if (cars.length) { const s = inst(shadeG, shadeMat, cars.map(c => [c.x, c.y + .12, c.z, c.r, 1])); s.renderOrder = 2; out.push(s); }
   return { meshes: out, cars };
 }
 const treePts = new Map();
@@ -454,12 +469,12 @@ export function updateWorld(x, z, R, dt, budget = 5, sh) { // sh: [x, z, R], whe
   // light follows the car
   mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi + air.flash * 1.2; if (world.shade > 0) { const s = world.shade; sun.intensity *= 1 - .97 * s; hemi.color.lerp(_c.set(0xffd9a8), s); hemi.groundColor.lerp(_c.set(0x8a7358), s); hemi.intensity += (1.15 - hemi.intensity) * s; } scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
   plane.position.set(Math.round(x / 500) * 500, 0, Math.round(z / 500) * 500);
-  if (sh) [x, z, R] = sh; const S = Math.min(420, Math.max(110, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
+  if (sh) [x, z, R] = sh; const S = Math.min(420, Math.max(78, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
   const tx = 2 * sc.right / world.shadow * 4; sun.target.position.set(Math.round(x / tx) * tx, Math.round(world.y / 6) * 6, Math.round(z / tx) * tx); sun.position.copy(sun.target.position).addScaledVector(L.d, 620);
   // motion
   const t = U.uTime.value += dt; if (flagM && flags.some(f => Math.hypot(x - f[0], z - f[1]) < 900)) { const a = flagM.geometry.attributes.position, b = flagM.userData.p; for (let i = 0; i < a.count; i++) { const u = b[i * 3], k = u / 21; a.array[i * 3 + 2] = Math.sin(u * .55 - t * 4.2) * 1.5 * k; a.array[i * 3 + 1] = b[i * 3 + 1] + Math.sin(u * .4 - t * 3) * .5 * k; } a.needsUpdate = true; flagM.geometry.computeVertexNormals(); }
 }
-const shared = g => g === lampG || g === poolG || treeG.includes(g) || (world.carGeo && world.carGeo.includes(g));
+const shared = g => g === lampG || g === poolG || g === shadeG || treeG.includes(g) || (world.carGeo && world.carGeo.includes(g));
 export function buildingsNear(x, z, r, out) { out.length = 0; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = world.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const b of c.blds) if (b.k !== 8 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) out.push(b); } return out; }
 export function parkedNear(x, z, r, out) { out.length = 0; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = world.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const p of c.cars) if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r) out.push(p); } return out; }
-export { M as mats, scene, solids, lin, cyl, poolG as poolGeo, Geo, PS, rnd, insideB, inRing, CH, blob };
+export { M as mats, scene, solids, lin, cyl, poolG as poolGeo, shadeG as shadeGeo, Geo, PS, rnd, insideB, inRing, CH, blob };

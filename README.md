@@ -60,6 +60,7 @@ Then go to http://localhost:8123. After changing something in `game/js`, run `py
 | `game/radio/` | The instrumental music, made by `tools/music.py` |
 | `game/js/live.js` | The live Kurdish stations; add or change one here |
 | `tools/` | Scripts that make the map, the outlines and the music, and take pictures |
+| `tools/clear.py` | Takes walls that reach into a street back to the kerb. Runs last, before `tools/pack.py` |
 | `tools/check/` | Test scripts: loading, routes, two to six players, touch, speed, memory. `seats.js` and `play4.js` need the npm packages `aedes` and `ws`, a message service to run locally |
 | `tools/map/` | Small tools for looking things up in the map data |
 
@@ -80,7 +81,7 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt && mkdi
 The mountain side has its own two scripts (about 150 MB of downloads):
 
 ```bash
-.venv/bin/python tools/fetch_safin.py && .venv/bin/python tools/safin.py && .venv/bin/python tools/pack.py
+.venv/bin/python tools/fetch_safin.py && .venv/bin/python tools/safin.py && .venv/bin/python tools/clear.py && .venv/bin/python tools/pack.py
 ```
 
 Overture removes old releases after a while. If the download fails, put a newer release in `REL` at the top of `tools/fetch.py`.

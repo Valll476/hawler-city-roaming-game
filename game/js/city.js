@@ -35,7 +35,7 @@ export async function loadCity(progress) {
   city.districts = city.places.filter(p => p.t === 'district'); city.pois = JSON.parse(pois).map(([k, r, x, z, h, en, ku]) => ({ k, r, x, z, h, en, ku }));
   city.areasText = areas; city.pathsText = paths;
   makeMound(city.places.find(p => p.t === 'citadel'));
-  await tick(); parseRoads(roads, more, city.names.length); city.names.push(...city.safin.names); await tick(); indexRoads(); markSignals(); reach();
+  await tick(); parseRoads(roads, more, city.names.length); city.names.push(...city.safin.names); shelf(); await tick(); indexRoads(); markSignals(); reach();
 }
 const tick = () => new Promise(r => setTimeout(r));
 function reach() { // how close you must drive to have found a landmark: closer where they stand side by side, but always possible from a street
@@ -62,6 +62,22 @@ export function ground(x, z) {
   if (!(u >= 0 && v >= 0 && u < MN && v < MN)) return land.h && outside(x, z) > 0 ? land.h(x, z) : 0;
   const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * (MN + 1) + i;
   return (mg[k] * (1 - a) + mg[k + 1] * a) * (1 - b) + (mg[k + MN + 1] * (1 - a) + mg[k + MN + 2] * a) * b;
+}
+function shelf() { // car parks and streets along the foot of the mound lie level: the slope is cut back beside them
+  const c = city, B = MO + MN * MG, W = MN + 1, best = new Float32Array(W * W).fill(1e9), to = new Float32Array(W * W), flat = new Uint8Array(W * W), R = 9, cut = () => { for (let q = 0; q < W * W; q++) if (best[q] < R) { const t = Math.max(0, (best[q] - 3.6) / (R - 3.6)); mg[q] = to[q] + (mg[q] - to[q]) * t * t * (3 - 2 * t); } best.fill(1e9); };
+  for (const l of c.areasText.split('\n')) { if (!l.startsWith('14,') && !l.startsWith('15,')) continue;
+    const q = l.slice(3).split('|')[0].split(' '), P = []; let x = 0, y = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x += +q[i] / 10; y += +q[i + 1] / 10; P.push([x, -y]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, -y); z1 = Math.max(z1, -y); } if (x0 > B || x1 < MO || z0 > B || z1 < MO || x1 - x0 > 400 || z1 - z0 > 400) continue;
+    let top = 0; for (const [a, b] of P) top = Math.max(top, ground(a, b)); if (top > 8) continue; // up on the Citadel itself
+    for (let j = Math.max(0, Math.floor((z0 - R - MO) / MG)); j <= Math.min(MN, Math.ceil((z1 + R - MO) / MG)); j++) for (let i = Math.max(0, Math.floor((x0 - R - MO) / MG)); i <= Math.min(MN, Math.ceil((x1 + R - MO) / MG)); i++) {
+      const X = MO + i * MG, Z = MO + j * MG; let d = 1e9, ins = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const ex = P[b][0] - P[a][0], ez = P[b][1] - P[a][1]; let t = ((X - P[a][0]) * ex + (Z - P[a][1]) * ez) / (ex * ex + ez * ez || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; d = Math.min(d, Math.hypot(X - P[a][0] - ex * t, Z - P[a][1] - ez * t)); if ((P[a][1] > Z) !== (P[b][1] > Z) && X < ex * (Z - P[a][1]) / ez + P[a][0]) ins = !ins; } if (ins) d = 0; if (d < 4) flat[j * W + i] = 1; if (d < best[j * W + i]) best[j * W + i] = d; } }
+  cut(); for (let e = 0; e < c.nC; e++) if (!c.hot[e]) { for (let k = c.st[e]; k < c.st[e + 1]; k++) c.H[k] = ground(c.X[k], c.Z[k]); c.nh[c.a[e]] = c.H[c.st[e]]; c.nh[c.b[e]] = c.H[c.st[e + 1] - 1]; }
+  for (let e = 0; e < c.nC; e++) if (c.street[e] && !c.hot[e]) for (let k = c.st[e]; k < c.st[e + 1] - 1; k++) {
+    const ax = c.X[k], az = c.Z[k], ex = c.X[k + 1] - ax, ez = c.Z[k + 1] - az, w = c.w[e], m = w + R; if (Math.min(ax, ax + ex) > B + m || Math.max(ax, ax + ex) < MO - m || Math.min(az, az + ez) > B + m || Math.max(az, az + ez) < MO - m) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, ax + ex) - m - MO) / MG)), i1 = Math.min(MN, Math.floor((Math.max(ax, ax + ex) + m - MO) / MG)), j0 = Math.max(0, Math.ceil((Math.min(az, az + ez) - m - MO) / MG)), j1 = Math.min(MN, Math.floor((Math.max(az, az + ez) + m - MO) / MG)), l2 = ex * ex + ez * ez || 1;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = MO + i * MG, z = MO + j * MG; let t = ((x - ax) * ex + (z - az) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t; const d = Math.hypot(x - ax - ex * t, z - az - ez * t) - w, q = j * W + i; if (d < best[q]) { best[q] = d; to[q] = c.H[k] + (c.H[k + 1] - c.H[k]) * t; } }
+  }
+  for (let q = 0; q < W * W; q++) if (flat[q] && best[q] > 1.2) { best[q] = 0; to[q] = 0; }
+  cut();
 }
 // how far beyond the edge of the city itself, in metres
 export const fromTop = (x, z) => { const p = city.safin?.plate; return p ? Math.hypot(x - p[0], z + p[1]) - p[3] : 1e9; }; // metres outside the round place on top of Safin
