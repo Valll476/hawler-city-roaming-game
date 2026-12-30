@@ -325,11 +325,12 @@ void car(inout vec3 c){
   } else if(vP>6.5) { c=vec3(.022,.028,.032); gl=1.; }
   else if(vP>4.5){ // windows, pillars, roof
     float y0=uK4.x,y1=uK4.y,h=clamp((o.y-y0)/(y1-y0),0.,1.),hw=mix(uK4.z,uK4.w,h),zf=mix(uK3.y,uK3.w,h),zr=mix(uK3.x,uK3.z,h);
-    float dW=max(ax-hw+.085,max(uK3.w+.03-o.z,o.z-uK3.y+.05)), dR=max(ax-hw+.10,max(o.z-uK3.z+.04,uK3.x+.07-o.z)), dS=max(max(max(y0+.045-o.y,o.y-y1+uK7.z),max(o.z-zf+.13,zr+.15-o.z)),hw-.07-ax);
+    float lw=length(vec2(uK3.y-uK3.w,y1-y0)), lr=length(vec2(uK3.z-uK3.x,y1-y0)), md=(uK3.z+uK3.w)*.5-o.z; // up along the glass, so that upright ones come out as clean as sloping ones
+    float dW=max(max(ax-hw+.085,md),max(.07-h*lw,(h-1.)*lw+.03+.045*lw)), dR=max(max(ax-hw+.10,-md),max(.09+.42*step(.5,uK6.w)-h*lr,(h-1.)*lr+.05+.045*lr)), dS=max(max(max(y0+.045-o.y,o.y-y1+uK7.z),max(o.z-zf+.13,zr+.15-o.z)),hw-.07-ax);
     float d=min(dW,min(dR,dS)), pil=max(li(abs(o.z-uK1.y),.035,a),uK6.w>0.?li(abs(fract(o.z/uK6.w)-.5)*uK6.w,.04,a):li(abs(o.z-uK1.z),.03,a)*uK6.y); gl=ar(d,a)*(1.-pil*step(dS,min(dW,dR)));
     c=mix(c,vec3(.016),max(li(abs(d-.006),.014,a),ar(dS,a)*pil)); c*=1.-.40*li(abs(ax-uK4.w*.83),.009,a)*step(uK3.z,o.z)*step(o.z,uK3.w);
     float rf=max(ax-uK4.w*.62,abs(o.z-uK3.w+.42)-.24); if(uK6.x>.5&&h>.8){ gl=max(gl,ar(rf,a)); c=mix(c,vec3(.02),li(abs(rf),.012,a)); }
-    vec3 in_=vec3(.012,.013,.014); if(dW<dR&&dW<dS){ in_=mix(in_,vec3(.052,.050,.047),smoothstep(.42,.50,(o.z-uK3.w)/(uK3.y-uK3.w))); vec2 s=vec2(ax-uK4.w*.52,o.z-uK3.w-.13); in_=mix(in_,vec3(.060,.056,.050),ar(length(max(abs(s)-vec2(.09,.03),0.))-.06,a+.01)*.8); } else if(dR<dS) in_=mix(in_,vec3(.045,.043,.040),smoothstep(.45,.6,(uK3.z-o.z)/(uK3.z-uK3.x))*.8);
+    vec3 in_=vec3(.012,.013,.014); if(dW<dR&&dW<dS){ in_=mix(in_,vec3(.052,.050,.047),smoothstep(.42,.50,1.-h)); vec2 s=vec2(ax-uK4.w*.52,(1.-h)*lw-.16); in_=mix(in_,vec3(.060,.056,.050),ar(length(max(abs(s)-vec2(.09,.03),0.))-.06,a+.01)*.8); } else if(dR<dS) in_=mix(in_,vec3(.045,.043,.040),smoothstep(.45,.6,1.-h)*.8);
     c=mix(c,in_,gl); sh=1.-gl;
   } else if(vP>.5&&vP<1.5){ sh=1.; float w=uK0.w, r=uK0.z, bl=uK1.w, sl=uK2.x;
     float dw=min(length(o.zy-uK0.xz),length(o.zy-uK0.yz)), sz=step(w*.70,ax), sd=smoothstep(.5,.75,abs(n.x)), arch=ar(dw-r*1.13,a)*sz;
@@ -338,7 +339,7 @@ void car(inout vec3 c){
       dl=max(dl,li(abs(o.z-uK5.x+.50),.006,a)*sd*step(o.y,uK5.z+.06)); dl=max(dl,li(abs(o.z-uK5.y-.46),.006,a)*sd*step(o.y,uK5.w)); // bumpers
       float up=smoothstep(.55,.8,n.y), hx=w*.76-.06*smoothstep(uK3.y,uK5.x,o.z); dl=max(dl,up*uK2.y*max(li(abs(ax-hx),.008,a)*step(uK3.y,o.z)*step(o.z,uK5.x-.16),li(abs(o.z-uK5.x+.16),.008,a)*step(ax,hx))); dl=max(dl,up*uK2.z*max(li(abs(ax-w*.74),.008,a)*step(o.z,uK3.x),li(abs(o.z-uK5.y-.09),.008,a)*step(ax,w*.74)));
       c*=1.-.72*dl; c*=1.+.16*li(abs(o.y-bl+.20),.022,a)*sd-.14*li(abs(o.y-bl+.245),.022,a)*sd;
-      c=mix(c,vec3(.014),ar(abs(o.z-uK3.y-.045)-.05,a)*step(ax,uK4.z-.03)*step(bl-.1,o.y)*uK2.y); // where the wipers lie
+      c=mix(c,vec3(.014),ar(abs(o.z-uK3.y-.045)-.05,a)*step(ax,uK4.z-.03)*step(bl-.1,o.y)*uK2.w); // where the wipers lie
       float hd=min(max(abs(o.z-uK1.y-.15)-.075,abs(o.y-bl+.115)-.017),max(abs(o.z-uK1.z-.15)-.075,abs(o.y-bl+.115)-.017)); c=mix(c,vec3(.34,.35,.36),ar(hd,a)*sd*.9);
       c=mix(c,vec3(.022,.022,.023),ar(o.y-sl-uK6.z,a)); c=mix(c,vec3(.40,.33,.24),.30*smoothstep(sl+.34,sl,o.y));
       float fz=uK5.x-o.z, rz=o.z-uK5.y; vec4 F=uKf, B=uKb;

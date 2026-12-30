@@ -57,7 +57,7 @@ SHAPES[2] = { ...SHAPES[0], ...SHAPES[2] };
 const V4 = (...a) => ({ value: new T.Vector4(...a) });
 function lines(S, wheel) { // the measures mats.js draws a car by; wheel: a loose wheel, its middle at 0,0
   const g = S.g || [0, 0, 0, 0, 0, 0, 0, 0], d = S.d || [99, 99, 99], F = S.F || [9, 9, 0, 0], B = S.B || [9, 9, 0, 0], q = S.gr || [0, -9, 0], z = S.wz;
-  return { uK0: V4(z[0], z[z.length - 1], S.r, S.w), uK1: V4(...d, S.belt || 99), uK2: V4(S.sill || -9, S.flat ? 0 : 1, S.g && !S.flat && S.name !== 'Pickup' ? 1 : 0, 0), uK3: V4(...g.slice(0, 4)), uK4: V4(...g.slice(4)), uK5: V4(S.zf || 99, S.zr || -99, S.yf || 0, S.yr || 0), uK6: V4(S.sun || 0, S.qp || 0, S.clad || 0, S.pil || 0), uK7: V4(...(S.pl || [-9, -9]), S.band || .085, 0), uKf: V4(...F), uKb: V4(...B), uKg: V4(...q, 0), uWh: wheel ? V4(0, 0, 99, 0) : V4(z[0], z[z.length - 1], z.length > 2 ? z[1] : 99, S.r) };
+  return { uK0: V4(z[0], z[z.length - 1], S.r, S.w), uK1: V4(...d, S.belt || 99), uK2: V4(S.sill || -9, S.flat ? 0 : 1, S.g && !S.flat && S.name !== 'Pickup' ? 1 : 0, S.flat || S.pil ? 0 : 1), uK3: V4(...g.slice(0, 4)), uK4: V4(...g.slice(4)), uK5: V4(S.zf || 99, S.zr || -99, S.yf || 0, S.yr || 0), uK6: V4(S.sun || 0, S.qp || 0, S.clad || 0, S.pil || 0), uK7: V4(...(S.pl || [-9, -9]), S.band || .085, 0), uKf: V4(...F), uKb: V4(...B), uKg: V4(...q, 0), uWh: wheel ? V4(0, 0, 99, 0) : V4(z[0], z[z.length - 1], z.length > 2 ? z[1] : 99, S.r) };
 }
 
 // ---------------------------------------------------------------- the player's car
