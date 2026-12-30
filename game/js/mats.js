@@ -3,10 +3,12 @@ import * as T from '../lib/three.module.min.js';
 
 export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uCar: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uCut: { value: 1 }, uWarm: { value: 0 }, uSun: { value: new T.Vector3(-.5, .8, .4) }, uFar: { value: 0 }, uEdge: { value: new T.Vector4(-1e9, -1e9, 1e9, 1e9) }, // how open the view is once the city lies behind you; where the flat ground stops
-  uSkyA: { value: new T.Color(.5, .6, .65) }, uSkyB: { value: new T.Color(.1, .25, .5) }, uGlow: { value: new T.Color(0, 0, 0) } // the sky at the horizon, overhead, and round the sun
+  uSkyA: { value: new T.Color(.5, .6, .65) }, uSkyB: { value: new T.Color(.1, .25, .5) }, uGlow: { value: new T.Color(0, 0, 0) }, // the sky at the horizon, overhead, and round the sun
+  uWx: { value: new T.Vector4() }, uCap: { value: 0 } // the weather: how wet, how snowed in, how dusty, how overcast; and whether the mountains wear their winter snow
 };
 
 const NOISE = `
+uniform vec4 uWx;uniform float uCap;
 float h21(vec2 p){p=fract(mod(p,913.)*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 #ifdef LOW
@@ -15,9 +17,20 @@ float fb(vec2 p){return vn(p)*.7+vn(p*3.1+7.)*.3;}
 float fb(vec2 p){return vn(p)*.55+vn(p*2.1+7.)*.3+vn(p*4.3+19.)*.15;}
 #endif
 // clouds drifting over the city, seen only as their shadows
-float cloud(vec2 p){float n=vn(p*.0062+uTime*vec2(.021,.013))*.68+vn(p*.019-uTime*.006)*.32;return 1.-.34*smoothstep(.5,.7,n)*(1.-uNight);}
+float cloud(vec2 p){float n=vn(p*.0062+uTime*vec2(.021,.013))*.68+vn(p*.019-uTime*.006)*.32;return 1.-.34*smoothstep(.5,.7,n)*(1.-uNight)*(1.-uWx.w);}
+float snowAt(vec3 w){return max(uWx.y,uCap>0.?uCap*smoothstep(930.,1240.,w.y+vn(w.xz*.006)*190.):0.);} // everywhere when it snows, on the tops all winter
+const vec3 SNOW=vec3(.80,.845,.90);
+vec3 white(vec3 c,vec3 w,float up,float hold){ float s=snowAt(w); if(s<.004) return c; float n=fb(w.xz*.16)*.55+vn(w.xz*1.9)*.45; return mix(c,SNOW*(.93+.10*n),smoothstep(0.,.34,s*1.24-n*.86)*smoothstep(.45,.80,up)*hold); }
 `;
 // what a pane of glass or a ripple of water sees when it looks along r
+const RAIN = `
+vec2 rings(vec2 p){ // where the drops land
+  vec2 o=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(i==0?1.9:2.7)+float(i)*7.3, g=floor(q), f=fract(q)-.5; float h=h21(g+float(i)*31.), t=uTime*1.15+h, k=fract(t); f-=(vec2(h21(g+floor(t)*3.1),h21(g+floor(t)*5.7+9.))-.5)*.5; float d=length(f)+1e-4, e=d-k*.42; o+=f/d*sin(e*52.)*smoothstep(.075,0.,abs(e))*(1.-k)*(1.-k); } return o; }
+vec3 soak(vec3 c,vec2 p,float hold,out vec3 m){ // wet ground: darker, puddles in the hollows, the sky lying in both
+  float fw=fwidth(p.x)+fwidth(p.y), near=1.-smoothstep(.10,.34,fw), pd=smoothstep(.50,.66,vn(p*.17+3.)*.62+vn(p*.83+11.)*.38)*uWx.x*hold; vec3 V=normalize(vW-uCam); vec2 rp=near>0.&&uWx.x>.6?rings(p)*near:vec2(0.);
+  vec3 N=normalize(vec3(rp.x*.9+(vn(p*2.2)-.5)*.10*(1.-pd),1.,rp.y*.9+(vn(p*2.2+9.)-.5)*.10*(1.-pd))), R=reflect(V,N); R.y=abs(R.y); float f=pow(1.-max(0.,dot(-V,N)),3.2), k=uWx.x*mix(.05+.40*f,.20+.78*f,pd);
+  m=skyc(R)*k*(1.-.25*uNight); return c*mix(1.,mix(.60,.40,pd),uWx.x); }
+`;
 const SKY = `
 vec3 skyc(vec3 r){ float y=max(r.y,0.),g=max(dot(r,uSun),0.); vec3 c=mix(uSkyA,uSkyB,1.-exp(-y*2.6)); float n=vn(r.xz/(y+.22)*1.5+uTime*.012)*.65+vn(r.xz/(y+.22)*3.7)*.35; c=mix(c,uSkyA*1.25+.10*(1.-uNight),smoothstep(.5,.78,n)*.55*smoothstep(.02,.2,y)); return c+uGlow*(pow(g,7.)*.45+pow(g,90.)*2.2); }
 vec3 water(vec3 c,vec2 p,out vec3 m){ // ripples, the sky in them, sparks of sun
@@ -25,14 +38,14 @@ vec3 water(vec3 c,vec2 p,out vec3 m){ // ripples, the sky in them, sparks of sun
   vec3 V=normalize(vW-uCam), N=normalize(vec3(-gr.x*.34*fd,1.,-gr.y*.34*fd)), R=reflect(V,N); R.y=abs(R.y); float f0=.04+.96*pow(1.-max(0.,dot(-V,N)),4.5); m=skyc(R)*min(.62,f0*.95+.05); vec3 h=normalize(uSun-V); m+=(uGlow*1.4+vec3(1.,.95,.85)*.8*(1.-uNight))*pow(max(0.,dot(N,h)),340.)*2.4; return mix(c*.62,vec3(.02,.17,.22),.35)*(.86+.28*fb(p*.09)); }
 `;
 export const lowDetail = { on: false };
-export function patch(m, { vHead = '', vMain = '', fHead = '', fColor = '', fEmit = '', fFog = '', uniforms = null, cut = false, flat = false, back = false }, id) {
+export function patch(m, { vHead = '', vMain = '', fHead = '', fColor = '', fEmit = '', fFog = '', uniforms = null, cut = false, flat = false, back = false, soaks = false, snow = 'diffuseColor.rgb=white(diffuseColor.rgb,vW,UP,1.);' }, id) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, uniforms); if (fFog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', fFog);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${vHead}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n${vMain}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\nuniform float uTime,uNight,uCut,uWarm,uFar;uniform vec4 uEdge;uniform vec3 uCar,uCam,uSun,uSkyA,uSkyB,uGlow;\n${NOISE}${fHead}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${back ? 'if(!gl_FrontFacing&&vH>0.&&vB.z<10.5&&vB.y<vH-1.3) discard;' : ''}${cut ? CUT : ''}${fColor}\ndiffuseColor.rgb*=cloud(vW.xz);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmit}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\nuniform float uTime,uNight,uCut,uWarm,uFar;uniform vec4 uEdge;uniform vec3 uCar,uCam,uSun,uSkyA,uSkyB,uGlow;\n${NOISE}${fHead}\n${soaks ? 'vec3 mir2=vec3(0.);' : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${back ? 'if(!gl_FrontFacing&&vH>0.&&vB.z<10.5&&vB.y<vH-1.3) discard;' : ''}${cut ? CUT : ''}${fColor}\n${soaks ? 'if(uWx.x>.004) diffuseColor.rgb=soak(diffuseColor.rgb,vW.xz,1.,mir2);' : ''}${snow.replace('UP', 'dot(normalize(vNormal),viewMatrix[1].xyz)')}\ndiffuseColor.rgb*=cloud(vW.xz);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmit}${soaks ? 'totalEmissiveRadiance+=mir2;' : ''}`);
     if (flat) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
   if (lowDetail.on) m.defines = { ...(m.defines || {}), LOW: 1 };
@@ -76,7 +89,7 @@ export function groundMat(areas) {
   if (areas) { m.depthWrite = false; m.depthTest = false; } // painted straight after the ground and before all else, so it can never sink into it from far away
   return patch(m, {
     vHead: areas ? 'attribute float aK;varying float vK;' : '', vMain: areas ? 'vK=aK;' : '',
-    fHead: WILD + (areas ? SKY + 'varying float vK;vec3 mir=vec3(0.);' : ''), fEmit: areas ? 'totalEmissiveRadiance+=mir;' : '',
+    fHead: WILD + (areas ? SKY + 'varying float vK;vec3 mir=vec3(0.);' : ''), fEmit: areas ? 'totalEmissiveRadiance+=mir;' : '', snow: `{ float wt=uWx.x*${areas ? 'step(.5,abs(vK-15.))' : '1.'}; diffuseColor.rgb*=1.-.36*wt*(.75+.5*vn(vW.xz*.21)); diffuseColor.rgb=white(diffuseColor.rgb,vW,1.,${areas ? 'abs(vK-15.)<.5?.10:1.' : '1.'}); }`,
     fColor: areas ? `
       vec2 p=vW.xz; float n=fb(p*.12), f=fb(p*.9); vec3 c=diffuseColor.rgb;
       if(vK<.5){ float a=floor(h21(floor(p/180.))*4.)*.7854; float s=sin(dot(p,vec2(cos(a),sin(a)))*2.1); c*=.93+.07*s; c=mix(c,c*vec3(1.06,.98,.8),n); }
@@ -107,7 +120,7 @@ export function roadMat(stencil, wall) {
   const m = new T.MeshLambertMaterial({ color: 0xffffff });
   if (stencil) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = T.NotEqualStencilFunc; }
   return patch(m, {
-    vHead: 'attribute vec4 aR;attribute vec4 aE;varying vec4 vR,vE;', vMain: 'vR=aR;vE=aE;', fHead: 'varying vec4 vR,vE;\nfloat ln(float d,float w){float a=fwidth(d)+.001;return 1.-smoothstep(w-a*.5,w+a*.5,abs(d));}',
+    vHead: 'attribute vec4 aR;attribute vec4 aE;varying vec4 vR,vE;', vMain: 'vR=aR;vE=aE;', soaks: !wall, fHead: SKY + RAIN + 'varying vec4 vR,vE;\nfloat ln(float d,float w){float a=fwidth(d)+.001;return 1.-smoothstep(w-a*.5,w+a*.5,abs(d));}',
     fColor: `
       vec2 p=vW.xz; float t=vR.w, x=vR.x, s=vR.y, hw=vR.z, n=fb(p*.14), g=vn(p*3.1), k=vn(p*.6); vec3 c;
       if(t<2.5||(t>4.5&&t<5.5)){
@@ -143,7 +156,9 @@ export function roadMat(stencil, wall) {
       else if(t<8.5){ c=vec3(.66,.63,.57)*(.82+.2*n+.1*g); c*=.93+.07*step(.06,fract(s/6.)); }
       else { c=mix(vec3(.24),vec3(.30),n)*(.93+.1*g); float w=ln(x,.45)*step(fract(s/50.),.6); w=max(w,ln(abs(x)-hw+1.,.45)); c=mix(c,vec3(.85),w*.8); }
       diffuseColor.rgb=c;`,
-    fEmit: '', flat: wall
+    fEmit: '', flat: wall, snow: wall ? 'diffuseColor.rgb*=1.-.22*uWx.x;' : `{ float sn=snowAt(vW); if(sn>.004){ // wheels keep two dark tracks open in every lane
+      float x=vR.x, hw=vR.z, t=vR.w, d; if(t<1.5){ float N=max(1.,floor((2.*hw-.6)/3.3+.03)), lw=(2.*hw-.7)/N, q=fract((x+hw-.35)/lw); d=(abs(abs(q-.5)-.24)*lw)/.60-step(abs(q-.5),.24)*.42*vn(vec2(floor((x+hw-.35)/lw)*7.,vR.y*.03)); } else if(t<2.5) d=min(abs(abs(x)-hw*.5-.72),abs(abs(x)-hw*.5+.72))/.5; else if(t>4.5&&t<5.5) d=.55+1.1*vn(vW.xz*.32); else d=9.;
+      d+=(t<2.5?vn(vec2(x*1.3+4.,vR.y*.11))*.75+vn(vec2(x*3.,vR.y*.5))*.35-.5:vn(vW.xz*.6)-.5)*.9; float open=(1.-smoothstep(.7,1.35,d))*.92; vec3 slush=diffuseColor.rgb*.8+vec3(.05); diffuseColor.rgb=white(mix(diffuseColor.rgb,slush,sn),vW,1.,1.-open); mir2*=1.-sn*(1.-open); } }`
   }, wall ? 'wall' : 'road');
 }
 
@@ -238,7 +253,7 @@ export function buildMat() {
 
 // vehicles, trees, posts: per-instance paint applied where aP = 1, glow where aP = 2 (head) / 3 (tail)
 export function propMat(o = {}) {
-  const { cut, lit, ...rest } = o; const Mt = rest.std ? T.MeshStandardMaterial : T.MeshLambertMaterial; delete rest.std;
+  const { cut, lit, snow = .94, ...rest } = o; const Mt = rest.std ? T.MeshStandardMaterial : T.MeshLambertMaterial; delete rest.std;
   const m = new Mt({ color: 0xffffff, ...rest });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -246,19 +261,19 @@ export function propMat(o = {}) {
       .replace('#include <color_vertex>', `float aP=floor(aC.w*255.+.5);vC=aC.rgb;vP=aP;vB=iB;\n#ifdef USE_INSTANCING_COLOR\nif(aP>.5&&aP<1.5) vC=aC.rgb*instanceColor.rgb;\n#endif`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_INSTANCING\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;varying float vP,vB;varying vec3 vW;uniform float uTime,uNight,uCut;uniform vec3 uCar,uCam;'+NOISE)
-      .replace('#include <color_fragment>', `${cut ? CUT : ''}diffuseColor.rgb*=vC*cloud(vW.xz);`)
+      .replace('#include <color_fragment>', `${cut ? CUT : ''}diffuseColor.rgb*=vC;if(vP<1.5) diffuseColor.rgb=white(diffuseColor.rgb,vW,dot(normalize(vNormal),viewMatrix[1].xyz),${snow.toFixed(2)});diffuseColor.rgb*=cloud(vW.xz);`)
       .replace('#include <emissivemap_fragment>', `if(vP>1.5) totalEmissiveRadiance+=vC*(vP>2.5?.3+uNight*1.1+vB*2.6:${lit ? '.12+uNight*2.2);else totalEmissiveRadiance+=diffuseColor.rgb*uNight*.55;' : '.12+uNight*2.2);'}`);
   };
   if (lowDetail.on) m.defines = { LOW: 1, ...(m.defines || {}) };
-  m.customProgramCacheKey = () => 'prop' + (cut ? 1 : 0) + (lit ? 'n' : '') + (o.std ? 's' : 'l');
+  m.customProgramCacheKey = () => 'prop' + (cut ? 1 : 0) + (lit ? 'n' : '') + (o.std ? 's' : 'l') + snow;
   return m;
 }
 
 // soft pools of light under street lamps and in front of cars
 export const poolMat = new T.ShaderMaterial({
-  uniforms: { uNight: U.uNight }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-  vertexShader: `attribute vec2 aQ;attribute vec3 aC;varying vec2 q;varying vec3 c;void main(){q=aQ;c=aC;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}`,
-  fragmentShader: `uniform float uNight;varying vec2 q;varying vec3 c;void main(){float d=length(q);float a=1.-d;if(a<=0.)discard;gl_FragColor=vec4(c*a*a*uNight,1.);}`
+  uniforms: { uNight: U.uNight, uWx: U.uWx }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  vertexShader: `attribute vec2 aQ;attribute vec3 aC;varying vec2 q;varying vec3 c;void main(){q=aQ;c=aC;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\n#ifdef USE_INSTANCING_COLOR\nc*=instanceColor;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}`,
+  fragmentShader: `uniform float uNight;uniform vec4 uWx;varying vec2 q;varying vec3 c;void main(){float d=length(q);float a=1.-d;if(a<=0.)discard;gl_FragColor=vec4(c*(a*a+uWx.x*(pow(a,9.)*1.1+a*a*.25)+uWx.z*a*.15)*uNight,1.);}`
 });
 
 // shop signs and hoardings: a painted texture that lights up after dark

@@ -11,7 +11,10 @@
 - 30 real footbridges over the big roads, with their stairs and people walking across
 - the road out of the city to Shaqlawa, through the Masif Tunnel, and the bends up to the top of Mount Safin at 1,959 m, on the real lie of the land and the real road line
 - 97 landmarks to find, with a look-around tour of the main ones, modelled by hand on their real outlines
-- traffic off, light or busy; day, sunset and night; people on the streets
+- traffic off, light or busy; day, sunset, night, or the hour it is in Hawler right now, with the sun where it really stands; people on the streets
+- weather: clear, rain on wet roads that shine, snow, dust, or changing by itself, the same for everyone who drives together
+- taxi work: people wait at the roadside, name one of 800 real places and pay in dinars, with a tip for a quick and gentle ride
+- races on six real courses, around the Citadel, along the rings, through the Masif Tunnel and up to the top of Safin: against your own best run, or live against your friends
 - look around by dragging the picture, from the rooftops down to the street, with the real mountains on the horizon
 - a car radio with live Kurdish stations, three old recordings of Hasan Zirak, Kurdish-style instrumentals, or your own songs
 - keyboard, gamepad, or one thumb on a phone

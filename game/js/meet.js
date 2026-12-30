@@ -1,7 +1,7 @@
 // Live driving on the public page, with no server of our own. Every player sends small messages to free public message services (MQTT brokers) and hears the others there. Two phones on mobile data often cannot reach each other directly; through a service in the middle they always can.
 // Four services are used side by side, so one that two players both reach is enough. Everybody tells all of them who they are every few seconds; where the car is goes only through the quickest one on which the others are heard.
 const SERVICES = [['HiveMQ', 'wss://broker.hivemq.com:8884/mqtt'], ['EMQX', 'wss://broker.emqx.io:8084/mqtt'], ['Eclipse', 'wss://mqtt.eclipseprojects.io:443/mqtt'], ['shiftr.io', 'wss://public.cloud.shiftr.io:443/', 'public', 'public']];
-const KEYS = ['name', 'look', 'ask', 'in', 'drive', 'say', 'hit'], HELLO = 4000, GONE = 11000, now = () => performance.now();
+const KEYS = ['name', 'look', 'ask', 'in', 'drive', 'say', 'hit', 'race'], HELLO = 4000, GONE = 11000, now = () => performance.now();
 const GROUP = /^#[a-z0-9]{1,16}$/i.test(location.hash), CITY = 'hawler-drive/2/' + (GROUP ? 'g-' + location.hash.slice(1).toLowerCase() : 'all'); // a word after # in the address is a city of its own
 
 // ---- one service. MQTT 3.1.1, only the little that is needed: say who we are, listen to one topic, send, stay awake

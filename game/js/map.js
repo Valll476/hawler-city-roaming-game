@@ -34,7 +34,7 @@ export function arrow(g, x, y, a, r, c = '#ff4b3a') { g.save(); g.translate(x, y
 // ---------------------------------------------------------------- minimap
 const dot = (g, x, y, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .42; g.strokeStyle = '#fff'; g.stroke(); };
 const ink = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150 ? '#0a2c5e' : '#fff'; }, letter = (g, f, x, y, px) => { g.font = `700 ${px}px "Readex Pro","Noto Kufi Arabic",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink(f.paint); g.fillText([...f.name][0]?.toUpperCase() || '', x, y + px * .06); };
-export function drawMini(cv, p, yaw, route, lm, speed, pals = []) {
+export function drawMini(cv, p, yaw, route, lm, speed, pals = [], marks = []) {
   const g = cv.getContext('2d'), n = cv.width, dpr = n / cv.clientWidth || 1, R = 230 + speed * 7, s = n / 2 / R;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = COL.land; g.fillRect(0, 0, n, n); g.translate(n / 2, n * .58); g.rotate(yaw); g.scale(s, s); g.translate(-p.x, -p.z);
   drawRoads(g, s, p.x - R * 1.5, p.z - R * 1.5, p.x + R * 1.5, p.z + R * 1.5, dpr); drawRoute(g, route, 5.5 * dpr / s);
@@ -42,6 +42,7 @@ export function drawMini(cv, p, yaw, route, lm, speed, pals = []) {
   const mk = []; placesIn(p.x - R * 1.4, p.z - R * 1.4, p.x + R * 1.4, p.z + R * 1.4, l => { if (l.k === undefined || l.r < 3) mk.push(l); }); mk.sort((a, b) => (a.r || 0) - (b.r || 0)); const put = [];
   for (const l of mk) { const [x, y] = to(l.x, l.z), big = l.k === undefined, r = big ? 9 : 7; if (Math.hypot(x - n / 2, y - n / 2) > n / 2 - 5 * dpr || put.some(q => Math.hypot(q[0] - x, q[1] - y) < 15 * dpr)) continue; put.push([x, y]); const w = (r + 2) * 2 * dpr; g.drawImage(icon(big ? l.found ? 'found' : 'land' : l.k, r, dpr), x - w / 2, y - w / 2, w, w); if (put.length > 12) break; }
   if (route) { const e = route.pts[route.pts.length - 1], q = to(e[0], e[1]), dx = q[0] - n / 2, dy = q[1] - n / 2, d = Math.hypot(dx, dy), k = Math.min(1, (n / 2 - 9 * dpr) / d); g.beginPath(); g.arc(n / 2 + dx * k, n / 2 + dy * k, 7 * dpr, 0, 7); g.fillStyle = COL.route; g.fill(); g.strokeStyle = '#fff'; g.stroke(); }
+  for (const [x, z, c] of marks) { const q = to(x, z), dx = q[0] - n / 2, dy = q[1] - n / 2, k = Math.min(1, (n / 2 - 10 * dpr) / (Math.hypot(dx, dy) || 1)); dot(g, n / 2 + dx * k, n / 2 + dy * k, 7 * dpr, c); } // people who want a taxi
   arrow(g, n / 2, n * .58, Math.PI - p.h + yaw, 11 * dpr);
   for (const f of [...pals].reverse()) { // everybody who drives is on the round map: on the rim, in the right direction, when far away
     const q = to(f.x, f.z), dx = q[0] - n / 2, dy = q[1] - n / 2, l = Math.hypot(dx, dy) || 1, R = n / 2 - 12.5 * dpr, k = Math.min(1, R / l), x = n / 2 + dx * k, y = n / 2 + dy * k; if (Math.hypot(q[0] - n / 2, q[1] - n * .58) < 15 * dpr) continue;
@@ -66,7 +67,7 @@ export class CityMap {
   zoom(f, a = this.w / 2, b = this.h / 2) { const [x, z] = this.toWorld(a, b); this.s = Math.max(Math.min(this.w, this.h) / 52000, Math.min(2.2, this.s * f)); const [x2, z2] = this.toWorld(a, b); this.x += x - x2; this.z += z - z2; this.touch(); }
   touch() { this.x = Math.max(-13500, Math.min(33000, this.x)); this.z = Math.max(-28000, Math.min(13500, this.z)); this.last = performance.now(); this.dirty = this.stale = true; }
   open(x, z, s) { const d = Math.min(2, devicePixelRatio || 1); this.d = d; this.cv.width = this.buf.width = this.w * d; this.cv.height = this.buf.height = this.h * d; this.x = x; this.z = z; if (s) this.s = s; this.last = 0; this.dirty = this.stale = true; }
-  render(p, route, pick, pals = []) {
+  render(p, route, pick, pals = [], marks = []) {
     this.pals = pals;
     const { cv, buf, d } = this, now = performance.now(), g = cv.getContext('2d'); if (cv.width !== Math.round(this.w * d) || cv.height !== Math.round(this.h * d)) { this.open(this.x, this.z); }
     if (this.dirty && now - this.last > 110) { const b = buf.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.fillStyle = COL.bg; b.fillRect(0, 0, buf.width, buf.height); const s = this.s * d; b.setTransform(s, 0, 0, s, buf.width / 2 - this.x * s, buf.height / 2 - this.z * s); const [x0, z0] = this.toWorld(0, 0), [x1, z1] = this.toWorld(this.w, this.h); drawRoads(b, s, x0, z0, x1, z1, d); this.b = { x: this.x, z: this.z, s: this.s }; this.dirty = false; }

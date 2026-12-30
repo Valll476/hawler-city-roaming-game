@@ -2,7 +2,7 @@
 // friends.place says where this player stands: null looking on, -1 asking for a place, 0 driving with the others, 1 and up waiting in line.
 import * as T from '../lib/three.module.min.js';
 import { guests, SHAPES, player } from './cars.js';
-import { audio, beep } from './audio.js';
+import { audio, beep, tune } from './audio.js';
 import { seats, PLACES } from './seats.js';
 export { PLACES };
 
@@ -22,7 +22,8 @@ function settle() { // notice a new standing at once, also while the page is out
   if (friends.alone && room.place === null && now - tried > 15000) { tried = now; room.enter(); }
 }
 export const join = () => { if (room) { tried = performance.now(); room.enter(); settle(); } }, quit = () => { if (room) { room.leave(); settle(); } };
-export function tell() { if (room) quiet(room.presence({ name: friends.name || null, look: [player.shape, player.paint] })); }
+export function tell() { if (room) quiet(room.presence({ name: friends.name || null, look: [player.shape, player.paint, player.extra | 0] })); }
+friends.race = v => { if (room) quiet(room.presence({ race: v })); }; // which race we are in, when it starts, our time
 export function say(i) { if (room) quiet(room.presence({ say: [i, ++sayN] })); }
 function send() { // a car that stands still is still there for the others: in the menu, on the map, or with the page out of sight
   const t = performance.now(), off = document.hidden; if (!room || room.place !== 0 || (t - sentAt < (!friends.web ? 62 : room.waiting || guests[0]?.dist < 500 ? 110 : 330) && !off)) return; // the public services are free for everyone, so eight times a second is enough there, and three times while nobody is near or watching
@@ -31,13 +32,14 @@ function send() { // a car that stands still is still there for the others: in t
 document.addEventListener('visibilitychange', send);
 
 // what arrives comes from other people's devices, so nothing is trusted: numbers are checked, names are plain text
+const okRace = q => Array.isArray(q) && q.length === 4 && q.every(Number.isFinite) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < 6 && q[1] > 0 && q[2] >= 0 && q[3] >= 0 && q[3] < 36e5 ? q : null;
 const okDrive = d => Array.isArray(d) && d.length === 8 && d.every(v => typeof v === 'number' && Number.isFinite(v)) && d[1] > -14500 && d[1] < 36000 && d[3] > -31000 && d[3] < 14500 && d[2] > -250 && d[2] < 1700 && Math.abs(d[5]) < 90 && Math.abs(d[6]) < 90;
 let since = 0;
 function take(q, now) {
   const d = q.presence.drive; let g = all.get(q.peer);
   if (!okDrive(d)) { if (g) drop(q.peer); return; }
   if (!g) { g = { guest: true, peer: q.peer, id: -1, snaps: [], S: SHAPES[0], t: 0, c: new T.Color(), paint: '', name: '', x: d[1], y: d[2], z: d[3], h: d[4], v: 0, vx: 0, vz: 0, py: 0, brk: 0, ox: 0, oz: 0, oh: 0, bx: 0, bz: 0, bh: 0, bt: 0, solid: false, horn: false, say: null, sayT: 0, jit: 20, delay: 140, fresh: true, said: Array.isArray(q.presence.say) ? q.presence.say[1] : 0, hitN: Array.isArray(q.presence.hit) ? q.presence.hit[3] : 0 }; g.push = (x, z) => push(g, x, z); all.set(q.peer, g); }
-  if (g.last === q) return; g.last = q; const L = q.presence.look, sh = Array.isArray(L) && Number.isInteger(L[0]) && L[0] >= 0 && L[0] < 5 ? L[0] : 0, pt = paintOf(L); g.t = sh; g.S = SHAPES[sh]; if (pt !== g.paint) { g.paint = pt; g.c.set(pt); }
+  if (g.last === q) return; g.last = q; const L = q.presence.look, sh = Array.isArray(L) && Number.isInteger(L[0]) && L[0] >= 0 && L[0] < 5 ? L[0] : 0, pt = paintOf(L); g.t = sh; g.S = SHAPES[sh]; g.extra = Array.isArray(L) && Number.isInteger(L[2]) ? L[2] & 7 : 0; g.race = okRace(q.presence.race); if (pt !== g.paint) { g.paint = pt; g.c.set(pt); }
   g.older = q.presence.ask < since || (q.presence.ask === since && q.peer < me); // was here before us
   g.name = nick(q.presence.name, pt) + (q.isMe ? ' (other screen)' : ''); g.away = !!(d[7] & 4);
   const Y = q.presence.say; if (Array.isArray(Y) && Number.isInteger(Y[0]) && SAY[Y[0]] && typeof Y[1] === 'number' && Y[1] !== g.said) { g.said = Y[1]; g.say = Y[0]; g.sayT = now + 5000; friends.said(g, Y[0]); }
@@ -55,7 +57,7 @@ function glide(g, dt, now) { // play the car back a moment late, so uneven arriv
     else { const k = Math.min(1, T_), u2 = u * u, u3 = u2 * u, A = 2 * u3 - 3 * u2 + 1, H = (u3 - 2 * u2 + u) * k, D = 3 * u2 - 2 * u3, E = (u3 - u2) * k; x = A * a[1] + H * a[5] + D * b[1] + E * b[5]; z = A * a[3] + H * a[6] + D * b[3] + E * b[6]; y = a[2] + (b[2] - a[2]) * u; h = a[4] + wrap(b[4] - a[4]) * u; vx = a[5] + (b[5] - a[5]) * u; vz = a[6] + (b[6] - a[6]) * u; }
   } else { const e = Math.max(0, Math.min(.35, (t - a[0]) / 1000)), stale = t - a[0] > 700; [, x, y, z, h, vx, vz] = a; x += vx * e; z += vz * e; if (stale) vx = vz = 0; }
   if (g.fresh) { g.fresh = false; g.x = x; g.y = y; g.z = z; g.h = h; } const mv = Math.hypot(x - g.x, z - g.z), v = Math.sin(h) * vx + Math.cos(h) * vz; if (mv > .05 && mv < 8) g.py += (Math.max(-.3, Math.min(.3, (y - g.y) / mv * Math.sign(v || 1))) - g.py) * .2; if (mv > 25) g.solid = false;
-  g.x = x; g.y = y; g.z = z; g.h = h; g.vx = vx; g.vz = vz; g.v = v; const f = (b || a)[7]; g.brk = f & 1; const hn = !!(f & 2), dist = Math.hypot(x - player.x, z - player.z); if (hn && !g.horn && dist < 240) beep(dist * .5); g.horn = hn; g.bx = g.bz = g.bh = g.bt = 0; if (!g.solid && dist > 7) g.solid = true; g.dist = dist;
+  g.x = x; g.y = y; g.z = z; g.h = h; g.vx = vx; g.vz = vz; g.v = v; const f = (b || a)[7]; g.brk = f & 1; const hn = !!(f & 2), dist = Math.hypot(x - player.x, z - player.z); if (hn && !g.horn && dist < 240) g.extra & 4 ? tune(dist * .5) : beep(dist * .5); g.horn = hn; g.bx = g.bz = g.bh = g.bt = 0; if (!g.solid && dist > 7) g.solid = true; g.dist = dist;
 }
 export function stepFriends(dt, driving) {
   const now = performance.now(); if (room) {

@@ -3,6 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
 import { fromTop, city, text, ground, near, edgesNear, nearest, degree, at, outside, MOUND } from './city.js';
 import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat } from './mats.js';
+import { sunAt } from './clock.js';
 import SHAPES from './shapes.js';
 
 const CH = 250, TILE = 2000;
@@ -38,13 +39,22 @@ const TIMES = {
   sunset: { sun: [0xffb478, 3.4, [-.88, .46, .30]], hemi: [0x86a8e4, 0x8d7d74, 1.35], bg: 0xdcab8c, top: 0x4d609f, glow: [1.0, .40, .10], night: .34, exp: .98 },
   night: { sun: [0x93abe6, .75, [.45, .9, .35]], hemi: [0x3f5490, 0x4a3b3a, .95], bg: 0x18213e, top: 0x070b1c, glow: [.05, .06, .09], night: 1, exp: 1.12 }
 };
-const L = { sc: new T.Color(), si: 3, d: new T.Vector3(-.5, .9, .4), hs: new T.Color(), hg: new T.Color(), hi: 1, bg: new T.Color(), n: 0, e: 1 };
-let tgt = 'day'; const _c = new T.Color(), _v = new T.Vector3();
-export function setTime(name, snap) { tgt = name; if (snap) mixTime(1); }
-function mixTime(k) {
-  const t = TIMES[tgt]; L.sc.lerp(_c.set(t.sun[0]), k); L.si += (t.sun[1] - L.si) * k; L.d.lerp(_v.set(...t.sun[2]).normalize(), k).normalize();
-  L.hs.lerp(_c.set(t.hemi[0]), k); L.hg.lerp(_c.set(t.hemi[1]), k); L.hi += (t.hemi[2] - L.hi) * k; L.bg.lerp(_c.set(t.bg), k); U.uSkyA.value.copy(L.bg); U.uSkyB.value.lerp(_c.set(t.top), k); U.uGlow.value.lerp(_c.setRGB(...t.glow), k); L.n += (t.night - L.n) * k; L.e += (t.exp - L.e) * k;
+const tone = t => ({ sc: new T.Color(t.sun[0]), si: t.sun[1], d: new T.Vector3(...t.sun[2]).normalize(), hs: new T.Color(t.hemi[0]), hg: new T.Color(t.hemi[1]), hi: t.hemi[2], bg: new T.Color(t.bg), top: new T.Color(t.top), glow: new T.Color().setRGB(...t.glow), n: t.night, e: t.exp });
+const TONE = Object.fromEntries(Object.entries(TIMES).map(([k, t]) => [k, tone(t)])), L = tone(TIMES.day), G = tone(TIMES.day), NUM = ['si', 'hi', 'n', 'e'], COL = ['sc', 'hs', 'hg', 'bg', 'top', 'glow'];
+const toward = (o, t, k) => { for (const q of NUM) o[q] += (t[q] - o[q]) * k; for (const q of COL) o[q].lerp(t[q], k); o.d.lerp(t.d, k).normalize(); };
+let tgt = 'day'; const _c = new T.Color(), _v = new T.Vector3(), lum = c => c.r * .3 + c.g * .59 + c.b * .11;
+export const air = { rain: 0, snow: 0, dust: 0, flash: 0 }; // how much of each is in the air right now; weather.js decides
+export function setTime(name, snap) { tgt = name; if (snap) { aim(); toward(L, G, 1); } }
+function aim() { // what the light should be: the time of day, or where the sun really stands over Hawler, and then the weather in front of it
+  if (tgt !== 'now') toward(G, TONE[tgt], 1); else {
+    const { alt, az } = sunAt(), up = Math.min(1, Math.max(0, (alt - 5) / 13)), dn = Math.min(1, Math.max(0, (-1 - alt) / 7)), a = Math.max(24, alt) * Math.PI / 180, b = az * Math.PI / 180;
+    toward(G, TONE.sunset, 1); toward(G, TONE.day, up); if (alt > 5) { const w = Math.max(0, 1 - Math.abs(alt - 24) / 14) * .25; G.si -= w; G.sc.lerp(TONE.sunset.sc, w); } G.d.set(Math.sin(b) * Math.cos(a), Math.sin(a), -Math.cos(b) * Math.cos(a)); toward(G, TONE.night, dn);
+  }
+  const { rain: r, snow: s, dust: d } = air, c = Math.max(r, s * .85), dayl = 1 - G.n;
+  if (c > .001) { G.si *= 1 - .74 * c; const y = lum(G.bg); G.sc.lerp(_c.setRGB(.86, .92, 1), c * .8); G.hs.lerp(_c.setRGB(.62, .70, .80).multiplyScalar(.45 + .55 * dayl), c * .7); G.hi *= 1 + .12 * c * dayl; G.bg.lerp(_c.setRGB(.86, .97, 1.08).multiplyScalar(y * (s > r ? 1.02 : .72)), c * .9); G.top.lerp(_c.setRGB(.80, .95, 1.12).multiplyScalar(y * (s > r ? .78 : .46)), c * .9); G.glow.multiplyScalar(1 - .85 * c); G.n = Math.min(1, G.n + .24 * c * dayl); }
+  if (d > .001) { const y = .25 + .75 * dayl; G.si *= 1 - .5 * d; G.sc.lerp(_c.setRGB(1, .70, .40), d * .7); G.hs.lerp(_c.setRGB(.86, .58, .34).multiplyScalar(y), d * .75); G.hg.lerp(_c.setRGB(.55, .38, .24).multiplyScalar(y), d * .5); G.bg.lerp(_c.setRGB(.60, .36, .175).multiplyScalar(.12 + .88 * dayl), d * .92); G.top.lerp(_c.setRGB(.48, .29, .15).multiplyScalar(.10 + .90 * dayl), d * .9); G.glow.multiplyScalar(1 - .5 * d); G.n = Math.min(1, G.n + .14 * d * dayl); }
 }
+function mixTime(k) { aim(); toward(L, G, k); U.uSkyA.value.copy(L.bg); U.uSkyB.value.copy(L.top); U.uGlow.value.copy(L.glow); if (air.flash > 0) U.uSkyA.value.lerp(_c.setRGB(.75, .82, 1), Math.min(.5, air.flash * .4)); }
 
 // ---------------------------------------------------------------- static scene
 let plane;
@@ -442,7 +452,7 @@ export function updateWorld(x, z, R, dt, budget = 5, sh) { // sh: [x, z, R], whe
   }
   let pend = 0; for (const c of queue) if (!c.full) pend++; world.pending = pend; for (const c of world.chunks.values()) c.det.visible = world.near;
   // light follows the car
-  mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi; if (world.shade > 0) { const s = world.shade; sun.intensity *= 1 - .97 * s; hemi.color.lerp(_c.set(0xffd9a8), s); hemi.groundColor.lerp(_c.set(0x8a7358), s); hemi.intensity += (1.15 - hemi.intensity) * s; } scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
+  mixTime(1 - Math.exp(-dt * 1.6)); sun.color.copy(L.sc); sun.intensity = L.si; hemi.color.copy(L.hs); hemi.groundColor.copy(L.hg); hemi.intensity = L.hi + air.flash * 1.2; if (world.shade > 0) { const s = world.shade; sun.intensity *= 1 - .97 * s; hemi.color.lerp(_c.set(0xffd9a8), s); hemi.groundColor.lerp(_c.set(0x8a7358), s); hemi.intensity += (1.15 - hemi.intensity) * s; } scene.background = L.bg; U.uNight.value = L.n; world.r.toneMappingExposure = L.e; world.night = L.n; U.uSun.value.copy(L.d);
   plane.position.set(Math.round(x / 500) * 500, 0, Math.round(z / 500) * 500);
   if (sh) [x, z, R] = sh; const S = Math.min(420, Math.max(110, R * .55)), sc = sun.shadow.camera; if (Math.abs(sc.right - S) > 12) { sc.left = -S; sc.right = S; sc.top = S; sc.bottom = -S; sc.near = 10; sc.far = 1400; sc.updateProjectionMatrix(); }
   const tx = 2 * sc.right / world.shadow * 4; sun.target.position.set(Math.round(x / tx) * tx, Math.round(world.y / 6) * 6, Math.round(z / tx) * tx); sun.position.copy(sun.target.position).addScaledVector(L.d, 620);

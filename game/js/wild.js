@@ -97,7 +97,7 @@ float mouth(vec3 p){ for(int i=0;i<4;i++){ vec2 d=p.xz-uMa[i].xy; float u=dot(d,
       { float gy=dot(c,vec3(.3,.59,.11)); c=max(vec3(0.),mix(vec3(gy),c,1.22)); } if(close>.01) c=mix(c,turf(c,p,.8),smoothstep(.15,.8,gr)*(1.-smoothstep(.2,.35,steep))); c=wild(c,p,.9*(1.-gr*.5)); c=mix(${BARE},c,smoothstep(-20.,520.,od+(n-.5)*300.)); diffuseColor.rgb=c;`,
     fFog: `#ifdef USE_FOG
       if(uFar<.995&&vFogDepth>fogFar*.92){ float b=fract(dot(floor(gl_FragCoord.xy),vec2(.7548776662,.56984029))); if(b>=uFar) discard; } // while the view opens
-      { float q=length(vW-uCam), f0=smoothstep(fogNear,fogFar,vFogDepth), hz=.5*(exp(-max(0.,uCam.y)/1400.)+exp(-max(0.,vW.y)/1400.)), f1=1.-exp(-max(0.,q-200.)/15000.*(.25+.75*hz)); vec2 e=min(vec2(vW.x,-vW.z)-uAll.xy,uAll.xy+uAll.zw-vec2(vW.x,-vW.z)); f1=max(f1,1.-smoothstep(500.,9000.,min(e.x,e.y)));
+      { float q=length(vW-uCam), f0=smoothstep(fogNear,fogFar,vFogDepth), hz=.5*(exp(-max(0.,uCam.y)/1400.)+exp(-max(0.,vW.y)/1400.)), f1=1.-exp(-max(0.,q-200.)/15000.*(.25+.75*hz)*(1.+3.2*uWx.w+13.*uWx.z)); vec2 e=min(vec2(vW.x,-vW.z)-uAll.xy,uAll.xy+uAll.zw-vec2(vW.x,-vW.z)); f1=max(f1,1.-smoothstep(500.,9000.,min(e.x,e.y)));
         float f=mix(f0,f1,uFar); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(vec3(.80,.90,1.06),vec3(1.),f),f); }
     #endif`
   }, 'land');
