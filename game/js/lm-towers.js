@@ -24,8 +24,6 @@ export function* flats(k, list, h, tint, seed, opt = {}) {
     const I = grow(R, -3.4); k.slabs(I, H + 2.6, H + 2.6, 1, 1.4, .45, WHITE); for (const p of I) k.box(p[0], H - .8, p[1], .2, .2, 3.6, WHITE); machines(k, grow(R, -5), H - .8, 5, seed * 100 + i); const [x, z] = bounds(R); const y = R.length > 4 ? mid(R.slice(0, 3)) : [x, z]; beacon(k, y[0], H - .8, y[1], 7); i++; yield;
   }
 }
-function* quattro(k) { yield* flats(k, ['qa', 'qb', 'qc', 'qd'], 122, [C('#dcd6ca'), C('#cfcabf')], .2); const R = B.qm; k.prism(R, 0, 9, SAND, { k: PANELS, s: .4, H: 9, bay: 12 }); k.lid(grow(R, -2), 9.1, C('#6f8f4a')); for (let i = 0; i < R.length; i++) plant(k, ...((q => [q[0], 9.1, q[1]])(grow(R, -4)[i])), 1.5); k.box(-520, 9.1, -2752, 7, 3.4, .25, WHITE, .4); k.box(-520, 9.36, -2752, 6.4, 2.9, .06, PAL.water, .4); { const f = front(B.qa), g = front(B.qd); for (const e of [f, g]) { k.box(e.x + e.nx * 1.5, 5.8, e.z + e.nz * 1.5, 7, .4, 3.7, C('#22333d'), e.a); k.sign('quattro', e.x + e.nx * 2, 7.65, e.z + e.nz * 2, 13, e.a); } } }
-function* london(k) { yield* flats(k, ['la', 'lb', 'lc'], 153, [C('#c9d2d6'), C('#dad6cc'), C('#c9d2d6')], .5, { all: 1 }); }
 // ---------------------------------------------------------------- Justice Tower: one long plain slab with a band of light round the top
 function* justice(k) {
   const R = B.jus, H = tallOf(130), [cx, cz] = mid(R); k.ring(grow(R, .4), 0, 7, C('#cfc6b4'), { k: STONE, s: .2, H: 7.4, bay: 3.2 }).slabs(R, 6.8, 6.8, 1, 1, .7, WHITE, FLOOD); k.ring(R, 7, H, C('#7d97a3'), { k: GLASS, s: .8, H: 400 }).lid(R, H - 1, C('#8d8a82')); yield;
@@ -59,7 +57,7 @@ function* gulan(k) {
 
 export default site => {
   const m = (n, H, sign, c, o) => { const R = B[n], [x, z, a, b] = bounds(R); site(x, z, Math.hypot(a, b), function* (k) { yield* mall(k, R, H, sign, C(c), o); }); };
-  site(-512, -2757, 80, quattro, 'Quattro Towers', 80); site(-2328, -1402, 65, london, 'London Towers', 96); site(-2754, 1008, 90, justice, 'Justice Tower', 90); site(-2990, -940, 50, marriott, 'Marriott Hotel', 88);
+  site(-2754, 1008, 90, justice, 'Justice Tower', 90); site(-2990, -940, 50, marriott, 'Marriott Hotel', 88);
   { const [x, z, a, b] = bounds(B.gm); site(x, z, Math.hypot(a, b), gulan, 'Gulan Mall', 24); }
-  m('gmj', 17, 'gmajidi', '#e6dbc2', { acc: C('#a57a24'), s: .7, w: 7, m: 30, dome: 13 }); m('roy', 16, 'royal', '#e4d8bd', { acc: C('#8c6a1f'), s: .15, m: 10 }); m('meg', 15, 'mega', '#dcd8d0', { acc: C('#d5541f'), s: .5, m: 12 }); m('tab', 14, 'tablo', '#e2ddd3', { acc: C('#6d3a96'), s: .65, m: 12 }); m('ank', 13, 'ankawa', '#dfd9ca', { acc: C('#1f7f5e'), s: .25, w: 4.5, m: 9 });
+  m('gmj', 17, 'gmajidi', '#e6dbc2', { acc: C('#a57a24'), s: .7, w: 7, m: 30, dome: 13 }); m('meg', 15, 'mega', '#dcd8d0', { acc: C('#d5541f'), s: .5, m: 12 }); m('tab', 14, 'tablo', '#e2ddd3', { acc: C('#6d3a96'), s: .65, m: 12 }); m('ank', 13, 'ankawa', '#dfd9ca', { acc: C('#1f7f5e'), s: .25, w: 4.5, m: 9 });
 };

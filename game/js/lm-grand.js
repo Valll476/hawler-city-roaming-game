@@ -94,35 +94,6 @@ function* qardagh(k, s) {
   { const e = sides(L).reduce((a, b) => { const m = b.at(.5), n = local([m], MX, MZ, MA)[0]; return n[1] > a.v ? { v: n[1], e: b } : a; }, { v: -1e9 }).e, [x, z] = e.at(.5); k.at(x, 0, z, e.a); for (const u of [-1, 1]) { k.box(u * 3.6, 0, 0, .8, .8, 5.4, W, 0, FLOOD); k.box(u * 3.6, 5.4, 0, 1, 1, .4, D, 0, FLOOD); } k.arch([-3.6, .45], [3.6, .45], 2.5, 0, 3.4, 2.2, 6.4, .9, W, FLOOD, D, 8); k.box(0, 6.3, 0, 3.8, .55, .4, D, 0, FLOOD); cross(k, 0, 6.7, 0, 2.2, .12); k.box(0, 0, 0, 2.4, .06, 2.6, C('#4a3524')); pools(s, [[...toWorld(k, 0, 4), 9]]); } k.at(MX, 0, MZ, MA); pools(s, [[...toWorld(k, 0, 22), 11]]); k.lit = 0;
 }
 
-// ---------------------------------------------------------------- Divan: a slim tower over a colonnade, beside its lagoon
-const VX = -2862, VZ = -648, VA = -1.1788;
-function* divan(k, s) {
-  const R = local(B.div, VX, VZ, VA), ST = C('#e8dcc3'), W = C('#f4eee0'), D = C('#b7a17a'), GL = C('#5c8c8a'), H = 76, F = 4; k.at(VX, 0, VZ, VA); k.lit = .3; const I = grow(R, -1.5);
-  k.ring(I, 0, 8, GL, { k: GLASS, s: .4, H: 400 }).lid(R, 8.6, C('#c2b596')); k.ribs(grow(R, -.4), 4.6, 0, 7.8, .42, .5, ST, FLOOD); k.slabs(R, 7.7, 7.7, 1, .7, 1.2, W, FLOOD).slabs(R, 7.4, 7.4, 1, .1, .22, [1, .8, .45], GLOW); yield;
-  // two slabs, one a little taller, with a dark slot between
-  const slab = (u0, u1, v0, v1, h, m) => { const Q = rect(u0, u1, v0, v1); k.ring(Q, 8, h, GL, { k: GLASS, s: m, H: 400 }).lid(Q, h - .8, C('#8f8878')); for (const e of sides(Q)) { const n = Math.max(1, Math.round(e.l / F)); for (let i = 0; i <= n; i++) { const [u, v] = e.at(i / n, .3); k.box(u, 8, v, i % n ? .28 : .75, .45, h - 7, ST, e.a, FLOOD); } } k.slabs(Q, 8 + 6.8, h - 6, 6.8, .55, .55, ST, FLOOD); k.slabs(Q, h - .4, h - .4, 1, .9, 1.4, W, FLOOD); };
-  slab(-21, 17, 8, 16, H, .3); yield; slab(-25, 21, -2, 7, H - 7, .55); k.box(-2, 8, 7.5, 18, .8, H - 16, C('#2b2a28')); yield;
-  // the open crown: tall arches under a thin roof
-  for (const e of sides(rect(-21.4, 17.4, 7.6, 16.4))) { const n = Math.max(2, Math.round(e.l / 4)); for (let i = 0; i < n; i++) k.arch(e.at(i / n, .5), e.at((i + 1) / n, .5), e.l / n / 2 - .34, H - 6.2, H - 3.4, 2, H - .3, .6, W, FLOOD, D, 5); } k.box(-2, H + .9, 12, 15, 2.6, 4.2, C('#2f2a24'), 0); k.box(-2, H + 5.1, 12, 15.6, 3.2, .5, W, 0, FLOOD); for (const [v, a] of [[14.75, 0], [9.25, Math.PI]]) k.sign('divan', -2, H + 3, v, 17, a); for (const u of [-1, 1]) k.box(-2 + u * 19, H - .6, 12, .2, 2.4, 1.4, [1, .8, .45], 0, GLOW); k.turn(14, H + .8, 12, [[.32, 0], [.14, 5], [.06, 8]], C('#b8473c'), 5); k.ball(14, H + 8.8, 12, .3, .3, .3, [1, .1, .06], GLOW, 6);
-  { const r = rnd(5); for (let i = 0; i < 9; i++) k.box(-22 + r() * 40, H - 7.8, -.4 + r() * 5, .9 + r(), .8 + r() * .6, 1 + r(), C('#9a9d9b')); } yield;
-  // terraces and palms on the podium, the porch, the lagoon with its rim
-  for (const [u, v] of [[-26, 20], [21, 20], [-26, -20], [14, -22], [34, -50], [44, -70], [-34, -50], [-48, -70]]) { k.box(u, 8.6, v, 2.4, 2.4, .7, W); k.ball(u, 9.8, v, 2, 1, 2, C('#5c7d3c'), 0, 8); } for (const [u, v] of [[-14, 21.5], [-6, 21.5], [2, 21.5], [10, 21.5]]) { k.turn(u, 8.6, v, [[.1, 0], [.08, 2.4]], WHITE, 5); k.turn(u, 10.6, v, [[1.7, 0], [.05, .7]], C('#efe6d2'), 8); k.box(u, 8.6, v, 1.1, .5, .45, D); }
-  k.box(-2, 6.2, 33, 11, 6.6, .7, W, 0, FLOOD); k.box(-2, 6, 33, 10.4, 6, .16, [1, .82, .5], 0, GLOW); for (const u of [-11, -4.6, .6, 7]) k.box(u, 0, 38, .5, .5, 6.2, ST, 0, FLOOD); k.at(0, 0, 0); const J = O.jet.find(j => Math.hypot(j.c[0] + 2832, j.c[1] + 634) < 60); if (J) { k.lid(J.r, .16, C('#3fa0ba'), { k: WATER, s: .8, H: 400 }); k.rim(J.r, 0, .45, .7, C('#e4d9c0')); k.lid(grow(J.r, 5), .08, C('#7f9a4a')); let i = 0; for (const p of grow(J.r, 3.4)) if (i++ % 2 === 0 && !inside(grow(B.div, 4), p[0], p[1])) palm(k, p[0], .05, p[1], 7 + i % 3, i); } pools(s, [[...toWorld(k.at(VX, 0, VZ, VA), -2, 34), 15]]); k.lit = 0;
-}
-// ---------------------------------------------------------------- Rotana: two bent wings of stone and glass round a glass drum
-function* rotana(k, s) {
-  const R = B.rot, ST = C('#e9dcc0'), W = C('#f6f0e2'), GL = C('#6f98ab'), H = 35, S = sides(R); k.at(0, 0, 0); k.lit = .3; const I = grow(R, -.9);
-  k.ring(R, 0, 6, ST, { k: SHOPS, s: .2, H: 6, bay: 5.2 }); k.slabs(R, 5.6, 5.6, 1, .7, .7, W, FLOOD); k.ring(I, 6, H, GL, { k: GLASS, s: .3, H: 400 }).lid(I, H - .7, C('#9b9484')); k.slabs(I, 6 + 3.4, H - 1, 3.4, .62, .42, W, FLOOD); yield;
-  for (const e of S) { const n = Math.round(e.l / 7.2); if (e.l < 6.5) continue; for (let i = 0; i < Math.max(1, n); i++) { const [x, z] = e.at((i + .5) / Math.max(1, n), -.35); k.box(x, 6, z, e.l > 20 ? 1.5 : 1.1, .75, H - 5.6, ST, e.a, { k: STONE, s: .4, H: 400, tc: W }); } for (const t of [0, 1]) { const [x, z] = e.at(t, -.5); k.box(x, 6, z, .7, .7, H - 5, W, e.a, FLOOD); } } yield;
-  k.slabs(I, H - .3, H - .3, 1, 1.5, .8, W, FLOOD); const C2 = grow(R, -3); k.ring(C2, H - .7, H + 3, GL, { k: GLASS, s: .6, H: 400 }); k.slabs(C2, H + 3, H + 3, 1, 2.6, .5, W, FLOOD).lid(C2, H + 3.3, C('#b7ad98'));
-  // the glass drum at the bend, with the name above
-  const [x, z] = R[0], a = Math.atan2(4, 39), cx = x - 2.4, cz = z + .4; k.turn(cx, 0, cz, [[7, 0], [7, 6], [7.6, 6.2], [7.6, 6.9], [6.6, 7]], W, 24, FLOOD); k.turn(cx, 6.9, cz, [[6.6, 0], [6.6, H - 3]], GL, 28, { k: GLASS, s: .8, H: 400 }); for (let y = 10.3; y < H + 3; y += 3.4) k.turn(cx, y, cz, [[6.6, 0], [7, .05], [7, .4], [6.6, .45]], W, 24, FLOOD); k.turn(cx, H + 3.6, cz, [[6.6, 0], [8, .2], [8, .9], [6.4, 1.2], [6.4, 1.4], [.1, 1.6]], W, 24, FLOOD); yield;
-  { const t = -1.22; k.at(cx, 0, cz, -t - .0); } k.at(cx, H + 5, cz, -Math.PI / 2 + .1); k.box(0, 0, 1.2, 8.6, .5, 4.2, C('#26323a')); k.sign('rotana', 0, 2.1, 1.85, 16, 0); k.sign('rotana', 0, 2.1, .55, 16, Math.PI); k.at(0, 0, 0); { const [u, v] = [(R[4][0] + R[0][0]) / 2 - 4, (R[4][1] + R[0][1]) / 2 - 9]; k.turn(u, H + 3, v, [[.3, 0], [.12, 7], [.05, 10]], C('#b8473c'), 5); k.ball(u, H + 13, v, .3, .3, .3, [1, .1, .06], GLOW, 6); }
-  // the porch and the garden pool behind
-  k.at(cx, 0, cz, -Math.PI / 2 + .1); k.box(0, 5.4, 13, 8, 6, .6, W, 0, FLOOD); k.box(0, 5.24, 13, 7.4, 5.4, .16, [1, .82, .5], 0, GLOW); for (const u of [-6.6, 6.6]) k.box(u, 0, 17.6, .4, .4, 5.4, ST, 0, FLOOD); for (const [u, v] of [[-13, 12], [13, 12], [-19, 7], [19, 9]]) palm(k, u, 0, v, 8, Math.round(u + 40)); pools(s, [[...toWorld(k, 0, 15), 12]]); k.at(0, 0, 0);
-  const PX = -3199, PZ = 387, P = oval(PX, PZ, 9.5, 5, 22, 1.2); k.lid(grow(P, 3.4), .1, C('#e3d8bd')); k.lid(P, .22, C('#3fa9c4'), { k: WATER, s: .8, H: 400 }); k.rim(P, 0, .4, .6, W); for (let i = 0; i < 6; i++) { const q = i / 6 * TAU + .3, u = PX + Math.cos(q) * 13.5, v = PZ + Math.sin(q) * 13.5; if (!inside(grow(R, 2.5), u, v)) palm(k, u, 0, v, 6.5, i + 3); } k.lit = 0;
-}
-
 // ---------------------------------------------------------------- the airport: a long wave of a roof over the hall, two arched piers, six bridges to the aircraft
 const AX = -4842, AZ = -4699, AA = -Math.PI / 2; // here u runs north, v runs east to the road
 const wave = v => { const P = [[109, 15.6], [96, 17.4], [70, 20.6], [38, 21.8], [4, 19], [-30, 15.4], [-64, 13.6], [-97, 14.8]]; if (v >= 109) return 15.6; for (let i = 1; i < P.length; i++) if (v >= P[i][0]) { const p0 = P[Math.max(0, i - 2)], p1 = P[i - 1], p2 = P[i], p3 = P[Math.min(P.length - 1, i + 1)], t = (v - p1[0]) / (p2[0] - p1[0]), h = p2[0] - p1[0], m1 = i > 1 ? (p2[1] - p0[1]) / (p2[0] - p0[0]) * h : p2[1] - p1[1], m2 = i < P.length - 1 ? (p3[1] - p1[1]) / (p3[0] - p1[0]) * h : p2[1] - p1[1], a = t * t, b = a * t; return (2 * b - 3 * a + 1) * p1[1] + (b - 2 * a + t) * m1 + (3 * a - 2 * b) * p2[1] + (b - a) * m2; } return 14.8; };
@@ -154,6 +125,6 @@ function* airport(k, s) {
 
 export { rect, local, sides, teeth, CROWN, ZIG, plate, sheet, under, finial, cross, cupola, eyes, archLine, arcade, area, toWorld, BULL, DRAGON };
 export default site => {
-  site(856, -1108, 62, jalil, 'Jalil Khayat Mosque', 56); site(1752, -2102, 48, qardagh, 'Mar Qardagh Church', 34); site(-2885, -660, 80, divan, 'Divan Hotel', 92); site(-3172, 392, 44, rotana, 'Erbil Rotana', 56); site(-4860, -4700, 230, airport, 'Hawler International Airport', 34);
+  site(856, -1108, 62, jalil, 'Jalil Khayat Mosque', 56); site(1752, -2102, 48, qardagh, 'Mar Qardagh Church', 34); site(-4860, -4700, 230, airport, 'Hawler International Airport', 34);
   clear(B.qar); clear(oval(-3199, 387, 14, 11, 14)); solid(oval(-3199, 387, 9.5, 9.5, 10), 1); { const J = O.jet.find(j => Math.hypot(j.c[0] + 2832, j.c[1] + 634) < 60); if (J) { clear(grow(J.r, 5)); solid(J.r, 1); } }
 };

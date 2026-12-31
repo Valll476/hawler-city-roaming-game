@@ -4,17 +4,17 @@ import { C, PAL, mul, mix, TAU, GLASS, STONE, PANELS, SHOPS, VAULT, GLOW, FLOOD,
 import { pools, palm, part } from './lm-fun.js';
 import { rect, local, sides, sheet, under } from './lm-grand.js';
 import { machines } from './lm-towers.js';
+import { ward } from './lm-true.js';
 import { B, WHITE, WOOD, DARK, PAVE, IRON, sub, put, dress, banded, forecourt, canopy, iwan, balustrade, onSide, tree, cypress, hedge, lawn, bed, pond, lamp, bench, flag, fence, folk, mingle, board, coach, van, cab, crescent } from './lm-forms.js';
 
 const turned = (X, Z, r, R) => R.map(([u, v]) => [X + u * Math.cos(r) - v * Math.sin(r), Z + u * Math.sin(r) + v * Math.cos(r)]), RED = C('#c8202a'), GOLD = [1, .86, .6], AS = C('#5d5a54'), LINE = C('#e9e6dc'), door = (k, u, v, w = 2.4, h = 3.1) => k.box(u, 0, v + .06, w, .06, h, GOLD, 0, GLOW);
 
-// ---------------------------------------------------------------- Rizgary: seven white floors, a red crescent, ambulances at the door
+// ---------------------------------------------------------------- Rizgary: seven cream floors, a red crescent, ambulances at the door
 function* rizgary(k, s) {
   const X = 2777.7, Z = 24.7, r = -1.179, W = C('#f3f3ee'), G = C('#86a5b2'); k.at(X, 0, Z, r); k.lit = .36;
-  const N = [[-7, 7], [-2, 7], [17, 13], [18, 9], [21, 15], [33, 18], [41, -11], [33, -13], [30, -11], [23, -13], [21, -17], [15, -18], [13, -17], [11, -18], [5, -15], [-1, -16], [-8, -12]], S = [[-30, 18], [-7, 7], [-8, -12], [-11, -16], [-20, -12], [-21, -15], [-41, -4]];
-  banded(k, S, 11.4, { c: W, g: G, s: .3, tc: RED, n: 4, seed: 3 }); yield; banded(k, N, 25, { c: W, g: G, s: .55, gap: 4.4, a: .2, b: .5, n: 8, seed: 6 }); yield;
-  onSide(k, N, 27, 18, .3, q => { q.box(0, 0, .5, 4.4, .8, 26.4, W, 0, FLOOD); crescent(q, -.4, 21.2, 1.36, 3); for (let i = 0; i < 4; i++) q.box(0, 3 + i * 3.6, 1.34, 3.2, .06, 1.7, [.5, .62, .7], 0, { k: GLASS, s: .2, H: 400 }); }, .5);
-  const F = rect(-3.4, 15.4, 5, 16.6); banded(k, F, 8, { c: W, g: C('#9cc0cc'), t: .6, f: 4, gap: 3.1, a: .1, b: .3, up: 0 }); canopy(k, 6, 16.6, 7.4, 5, 4.4, W, { t: .7 }); k.box(6, 5.1, 21.4, 7, .16, 3.5, RED, 0, FLOOD); k.sign('riz', 6, 6.85, 21.6, 13); door(k, 6, 16.6, 3);
+  const S = [[-30, 18], [-7, 7], [-8, -12], [-11, -16], [-20, -12], [-21, -15], [-41, -4]], CR = mul(C('#f8f0d6'), 1.2);
+  banded(k, S, 8, { c: CR, g: C('#6f7d84'), s: .3, tc: mul(CR, .8), n: 4, seed: 3 }); yield; ward(k, s); yield;
+  crescent(k, -9, 28.6, 9.14, 1.5); canopy(k, 6.4, 21.2, 7.4, 5, 4.2, CR, { t: .6 }); k.box(6.4, 4.8, 25.8, 7, .16, 2.6, RED, 0, FLOOD); k.sign('riz', 6.4, 6.1, 26, 10.4);
   onSide(k, S, -18, 12, 0, q => { canopy(q, 0, 0, 6.2, 5, 3.7, W); q.box(0, 4.25, 4.9, 5.6, .12, 1, RED, 0, FLOOD); for (const u of [-1, 1]) q.box(0, 4.75 - .11, 5.04, u > 0 ? .5 : .14, .02, u > 0 ? .22 : .22, WHITE, 0, FLOOD); q.box(0, 4.47, 5.04, .13, .02, .56, WHITE, 0, FLOOD); door(q, 0, 0, 2.2, 2.8); q.lid(rect(-9, 9, 0, 12), .05, AS); for (const [u, v, a] of [[-6.6, 7.6, .1], [6.7, 8, -.08], [0, 9.4, .02]]) sub(q, u, .05, v, a, g => van(g, WHITE, { stripe: RED, blue: 1 })); }, .5); yield;
   for (const [u, v, h] of [[23, 22, 5], [30, 23, 5.6], [36, 22, 5], [-3, 21, 4.6]]) tree(k, u, v, h); lawn(k, [[18.5, 25], [39, 24], [36.4, 19.4], [18.5, 16.8]], .1); lamp(k, 15.6, 23, 3.6); lamp(k, -3.4, 24, 3.6); folk(s, mingle(k, 13, -4, 16, 17.5, 25, 5)); pools(s, [[...put(k, 6, 21), 11], [...put(k, -15, 18), 11], [...put(k, 29, 20), 9]]); yield;
   k.at(2782.2, 0, 136.9, 3.323); dress(k, rect(-22.2, 22.2, -15.7, 15.7), 14.6, { k: 1, s: .3, c: W, w: W, belts: [4], eave: .6, n: 7, seed: 4 }); canopy(k, -6, 15.7, 5, 4, 3.8, W); k.box(-6, 4.4, 19.4, 4, .14, 1.5, RED, 0, FLOOD); crescent(k, 14, 10.4, 15.92, 1.9); door(k, -6, 15.7); k.at(2702.2, 0, -47.6, -.19); dress(k, local(B.rz3, 2702.2, -47.6, -.19), 11, { k: 1, s: .6, c: W, w: W, belts: [4], eave: .5, n: 4, seed: 8 }); canopy(k, 2, 27, 5, 3.6, 3.8, W); crescent(k, 13, 8, 27.22, 1.5); door(k, 2, 27); pools(s, [[...put(k, 2, 30), 8]]);
