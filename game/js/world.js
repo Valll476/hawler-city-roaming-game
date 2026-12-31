@@ -222,18 +222,19 @@ const PAL = {
 };
 const col = {}; for (const k in PAL) col[k] = PAL[k].map(h => { const c = new T.Color('#' + h); return [c.r, c.g, c.b]; });
 const BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
-const HUT = [lin('#2d5a4a'), lin('#5a3a28'), lin('#7d8a92'), lin('#34506e'), lin('#6b2f2a')], TANK = [lin('#c9382e'), lin('#2f6fb0'), lin('#e9e6df'), lin('#e9e6df'), lin('#8d9296')], GOLD = lin('#c99a34'), TURQ = lin('#2f9aa0'), DOMEB = lin('#3f6fa8'), WHITE = lin('#efe9dc');
-function box(G, cx, y, cz, a, b, h, r, c, flag = -1) {
+const HUT = [lin('#2d5a4a'), lin('#5a3a28'), lin('#7d8a92'), lin('#34506e'), lin('#6b2f2a')], TANK = [lin('#9c3f33'), lin('#2f6fb0'), lin('#e9e6df'), lin('#e9e6df'), lin('#8d9296')], GOLD = lin('#c99a34'), TURQ = lin('#2f9aa0'), DOMEB = lin('#3f6fa8'), WHITE = lin('#efe9dc');
+function box(G, cx, y, cz, a, b, h, r, c, flag = -1, K = 20) { // K 34: a ribbed tank, 35: a cooling machine
+
   const ca = Math.cos(r), sa = Math.sin(r), P = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [cx + u * ca - v * sa, cz + u * sa + v * ca]);
-  const t = G.n; for (const p of P) G.v({ p: [p[0], y + h, p[1]], n: UP, c, aB: [0, 0, 20, 0], aH: [flag] }); G.quad(t + 3, t + 2, t + 1, t);
-  for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz) || 1, N = [nx / l, 0, nz / l], v = G.n; for (const [w, yy] of [[p, y + h], [q, y + h], [q, y], [p, y]]) G.v({ p: [w[0], yy, w[1]], n: N, c, aB: [0, 0, 20, 0], aH: [flag] }); G.quad(v, v + 1, v + 2, v + 3); }
+  const t = G.n; for (const p of P) G.v({ p: [p[0], y + h, p[1]], n: UP, c, aB: K > 34 ? [(G.n - t) % 4 === 0 || (G.n - t) % 4 === 3 ? -a : a, (G.n - t) % 4 < 2 ? -b : b, 36, 0] : [0, 0, 20, 0], aH: [flag] }); G.quad(t + 3, t + 2, t + 1, t);
+  for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz) || 1, N = [nx / l, 0, nz / l], v = G.n; for (const [w, yy] of [[p, y + h], [q, y + h], [q, y], [p, y]]) G.v({ p: [w[0], yy, w[1]], n: N, c, aB: [w === p ? 0 : l, yy - y, K, 0], aH: [flag] }); G.quad(v, v + 1, v + 2, v + 3); }
 }
 // which way a turned shape faces at both ends of each piece of its outline: one bend where it curves, an edge where it is sharp
 export function outlineN(prof) { const N = []; for (let j = 0; j < prof.length - 1; j++) { const a = prof[j + 1][1] - prof[j][1], b = prof[j][0] - prof[j + 1][0], l = Math.hypot(a, b) || 1; N.push([a / l, b / l]); } const mid = (p, q) => { if (!q || p[0] * q[0] + p[1] * q[1] < .84) return p; const x = p[0] + q[0], y = p[1] + q[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; return N.map((p, j) => [mid(p, N[j - 1]), mid(p, N[j + 1])]); }
-function lathe(G, x, y, z, prof, c, seg = 12, flag = -1) { // prof: [r, h] from bottom to top
+function lathe(G, x, y, z, prof, c, seg = 12, flag = -1, K = 20) { // prof: [r, h] from bottom to top
   const Q = outlineN(prof); for (let j = 0; j < prof.length - 1; j++) {
     const [r0, h0] = prof[j], [r1, h1] = prof[j + 1], [A, B] = Q[j], cc = prof[j][2] || c, v = G.n;
-    for (let i = 0; i <= seg; i++) { const a = i / seg * 6.28319, cs = Math.cos(a), sn = Math.sin(a); G.v({ p: [x + cs * r0, y + h0, z + sn * r0], n: [cs * A[0], A[1], sn * A[0]], c: cc, aB: [0, 0, 20, 0], aH: [flag] }); G.v({ p: [x + cs * r1, y + h1, z + sn * r1], n: [cs * B[0], B[1], sn * B[0]], c: cc, aB: [0, 0, 20, 0], aH: [flag] }); if (i) { const k = v + i * 2; G.quad(k - 2, k - 1, k + 1, k); } }
+    for (let i = 0; i <= seg; i++) { const a = i / seg * 6.28319, cs = Math.cos(a), sn = Math.sin(a); G.v({ p: [x + cs * r0, y + h0, z + sn * r0], n: [cs * A[0], A[1], sn * A[0]], c: cc, aB: [a, h0, K, 0], aH: [flag] }); G.v({ p: [x + cs * r1, y + h1, z + sn * r1], n: [cs * B[0], B[1], sn * B[0]], c: cc, aB: [a, h1, K, 0], aH: [flag] }); if (i) { const k = v + i * 2; G.quad(k - 2, k - 1, k + 1, k); } }
   }
 }
 const dome = (r, sq = 1, n = 6) => { const o = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI / 2; o.push([Math.max(.02, Math.cos(a) * r), Math.sin(a) * r * sq]); } o.push([.12, r * sq], [.02, r * sq + 1.6]); return o; };
@@ -266,10 +267,10 @@ function* bldMesh(list) {
     const on = (a, d) => [X[li] + dx * a + ix * d, Z[li] + dz * a + iz * d];
     if ((k === 0 || k === 2 || k === 7) && ll > 6 && W > 6 && H > 3) {
       if (k !== 7 && H > 5) { const [x, z] = on(2.4 + sd * .6, 2.1), dr = HUT[(sd * 53 | 0) % HUT.length]; box(G, x, g + roof, z, 1.6, 1.4, 2.4, an, [wc[0] * .97, wc[1] * .97, wc[2] * .97]); box(G, x, g + roof + 2.4, z, 1.78, 1.58, .16, an, [.60, .58, .54]); box(G, x + dx * 1.6, g + roof, z + dz * 1.6, .05, .46, 1.95, an, dr); box(G, x + ix * 1.4, g + roof + 1.25, z + iz * 1.4, .5, .04, .6, an, [.07, .09, .11]); } // the stairs come out here
-      if (k !== 7) { const nT = 1 + (R() * 2.2 | 0); for (let q = 0; q < nT; q++) { const [x, z] = on(ll - 1.5 - q * 1.7, 1.4 + R() * .5); const tc = TANK[(R() * TANK.length) | 0]; if (R() < .55) lathe(G, x, g + roof + .35, z, [[.62, 0], [.62, 1.12], [.46, 1.28], [.17, 1.33], [.17, 1.41], [.01, 1.42]], tc, 10); else { box(G, x, g + roof + .35, z, .62, .55, 1.05, an, tc); box(G, x, g + roof + 1.4, z, .22, .22, .07, an, [tc[0] * .7, tc[1] * .7, tc[2] * .7]); } box(G, x, g + roof, z, .5, .5, .35, an, [.16, .15, .14]); } }
-      if (R() < .45 && k !== 7) { const [x, z] = on(ll * .55, 1.6); box(G, x, g + roof, z, .55, .4, .7, an, [.78, .78, .76]); }
+      if (k !== 7) { const nT = 1 + (R() * 2.2 | 0); for (let q = 0; q < nT; q++) { const [x, z] = on(ll - 1.5 - q * 1.7, 1.4 + R() * .5); const tc = TANK[(R() * TANK.length) | 0]; if (R() < .55) lathe(G, x, g + roof + .35, z, [[.62, 0], [.62, 1.12], [.46, 1.28], [.17, 1.33], [.17, 1.41], [.01, 1.42]], tc, 10, -1, 34); else { box(G, x, g + roof + .35, z, .62, .55, 1.05, an, tc, -1, 34); box(G, x, g + roof + 1.4, z, .22, .22, .07, an, [tc[0] * .7, tc[1] * .7, tc[2] * .7]); } box(G, x, g + roof, z, .5, .5, .35, an, [.16, .15, .14]); } }
+      if (R() < .45 && k !== 7) { const [x, z] = on(ll * .55, 1.6); box(G, x, g + roof, z, .55, .4, .7, an, [.66, .66, .64], -1, 35); }
     }
-    if (k === 1 || k === 10 || k === 5 || k === 16 || (k === 2 && ll > 16)) { const m = k === 10 ? 9 : 4; for (let q = 0; q < m; q++) { const [x, z] = on(ll * (.2 + .6 * R()), W * (.2 + .45 * R())); box(G, x, g + roof, z, 1 + R() * 2.2, .8 + R() * 1.6, 1 + R() * 1.6, an, [.66, .66, .65]); } }
+    if (k === 1 || k === 10 || k === 5 || k === 16 || (k === 2 && ll > 16)) { const m = k === 10 ? 9 : 4; for (let q = 0; q < m; q++) { const [x, z] = on(ll * (.2 + .6 * R()), W * (.2 + .45 * R())); box(G, x, g + roof, z, 1 + R() * 1.4, .8 + R() * .9, 1 + R() * .9, an, [.58, .59, .59], -1, 35); } }
     if (k === 1 && H > 34) { const [x, z] = on(ll * .5, W * .45); lathe(G, x, g + roof, z, [[.35, 0], [.12, 8]], [.7, .2, .18], 5); lathe(G, x, g + roof + 8, z, [[.4, 0], [.02, .6]], [1, .08, .05], 5, -2); }
     if (k === 4) {
       let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += X[i]; mz += Z[i]; } mx /= n; mz /= n; const r = Math.min(8, Math.max(2.2, W * .23)), dc = sd < .4 ? TURQ : sd < .7 ? GOLD : WHITE;
