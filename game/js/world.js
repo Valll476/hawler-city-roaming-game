@@ -429,7 +429,7 @@ function buildSpecials() {
   }
   // The great flag on the Citadel
   lathe(G, 0, 23.5, -20, [[1.4, 0], [1.4, .8], [.35, .9], [.18, 40], [.4, 40.1, GOLD], [.02, 41]], [.8, .8, .8], 8);
-  for (const [x, y, z, h] of [[-1179, 20, -221, 14.500], [-330, 10, -110, 13], [59, 14, 146, 18]]) lathe(G, x, y, z, [[.16, 0], [.1, h], [.02, h + .2]], [.8, .8, .8], 6);
+  for (const [x, y, z, h] of [[-1179, 25, -221, 14.500], [-330, 10, -110, 13], [59, 14, 146, 18]]) lathe(G, x, y, z, [[.16, 0], [.1, h], [.02, h + .2]], [.8, .8, .8], 6);
   const mm = [-852.6, 410.5], own = p => SHAPES.jet.some(j => Math.hypot(j.c[0] - p.x, j.c[1] - p.z) < 12), lift = p => SHAPES.pyl.some(q => Math.hypot(q[0] - p.x, q[1] - p.z) < 6); // landmarks.js builds these
   for (const p of city.places) {
     if (p.t === 'minaret' && Math.hypot(p.x - mm[0], p.z - mm[1]) > 40) minaret(G, p.x, 0, p.z, 28, WHITE, TURQ);
@@ -468,7 +468,7 @@ function flag() {
   g.translate(192, 128); g.fillStyle = '#febd11'; g.beginPath(); for (let i = 0; i < 42; i++) { const a = i / 42 * 6.28319 - Math.PI / 2, r = i % 2 ? 34 : 64; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   flagM = new T.Mesh(new T.PlaneGeometry(21, 14, 24, 6).translate(10.5, 0, 0), signMat(t)); flagM.position.set(.3, 56, -20); flagM.castShadow = true; flagM.userData.p = flagM.geometry.attributes.position.array.slice(); scene.add(flagM);
-  const F = [[-1179, 21, -221, .5], [-330, 11, -110, .42], [59, 26, 146, .3]], m = new T.InstancedMesh(flagM.geometry, flagM.material, F.length), q = new T.Matrix4(); F.forEach(([x, y, z, s], i) => m.setMatrixAt(i, q.makeScale(s, s, s).setPosition(x, y + 12 * s + 4, z))); m.frustumCulled = false; m.castShadow = true; scene.add(m);
+  const F = [[-1179, 26, -221, .5], [-330, 11, -110, .42], [59, 26, 146, .3]], m = new T.InstancedMesh(flagM.geometry, flagM.material, F.length), q = new T.Matrix4(); F.forEach(([x, y, z, s], i) => m.setMatrixAt(i, q.makeScale(s, s, s).setPosition(x, y + 12 * s + 4, z))); m.frustumCulled = false; m.castShadow = true; scene.add(m);
 }
 function fountains() {
   const f = city.places.filter(p => p.t === 'fountain' && !SHAPES.jet.some(j => Math.hypot(j.c[0] - p.x, j.c[1] - p.z) < 12)), g = new T.ConeGeometry(.9, 4.4, 9, 4, true).rotateX(Math.PI).translate(0, 2.4, 0);
