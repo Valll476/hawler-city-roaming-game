@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
 import { fromTop, city, text, ground, near, edgesNear, nearest, degree, at, outside, MOUND } from './city.js';
-import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat, shadeMat, leafShade, lowDetail } from './mats.js';
+import { hi, U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat, shadeMat, leafShade, lowDetail } from './mats.js';
 import { sunAt } from './clock.js';
 import SHAPES from './shapes.js';
 
@@ -245,17 +245,37 @@ function skirt(S, X, Z, n) { // a strip of shade round the foot of a house
   const v = S.n; for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, b = (i + 1) % n; let ax = X[i] - X[a], az = Z[i] - Z[a], bx = X[b] - X[i], bz = Z[b] - Z[i]; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; let mx = -az - bz, mz = ax + bx; const q = Math.max(.45, (mx * mx + mz * mz) / 2), y = ground(X[i], Z[i]) + .15; mx *= 1.7 / q; mz *= 1.7 / q; S.v({ p: [X[i], y, Z[i]], aS: [0, 0, 0] }); S.v({ p: [X[i] + mx, y, Z[i] + mz], aS: [1, 0, 0] }); }
   for (let i = 0; i < n; i++) { const a = v + i * 2, b = v + (i + 1) % n * 2; S.quad(a, b, b + 1, a + 1); }
 }
+// the walls of a house, piece by piece: a long row is several houses side by side, each with its own colour, stone and windows
+export function facade(b) {
+  const { X, Z, n, k } = b, R = rnd(b.id * 7 + ((b.x0 * 13) | 0)), sd = Math.floor(R() * 251) / 251, pal = b.town ? b.town.c : col[k], br = .9 + R() * .18, tint = (s, q) => { const c = pal[(s * pal.length) | 0]; return [c[0] * q, c[1] * q, c[2] * q]; }, c0 = tint(sd, br), out = []; let u = sd * 9;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], L = Math.hypot(dx, dz); if (L < .05) continue; const P = k === 0 && L > 23 && !b.tile ? Math.round(L / 10.5) : 1, l = L / P, tx = dx / L, tz = dz / L;
+    for (let p = 0; p < P; p++) {
+      const own = p > 0 && p < P - 1, s = own ? (Math.round(sd * 251) + i * 37 + p * 83 + 11) % 251 / 251 : sd, bay = k === 16 ? 4.1 : k === 0 ? 3 + s * .9 : k === 2 || k === 5 ? 2.9 : 0, few = bay && k !== 16 && l < 1.3, nb = bay && !few ? Math.max(1, Math.round(l / bay)) : 0;
+      if (k === 16 && !i) u = 0; if (bay && k !== 16) u = Math.ceil(u / bay + .01) * bay - (few ? l / 2 : 0); const m = nb ? nb * bay : l; // whole windows on every wall, none round a corner
+      out.push({ i, p, P, x: X[i] + tx * l * p, z: Z[i] + tz * l * p, tx, tz, nx: -tz, nz: tx, l, L, sd: s, SD: Math.round(s * 251), bay, nb, u, m, c: own ? tint(s, br * (.94 + s * .12)) : c0 }); u += m;
+    }
+  }
+  return out;
+}
+export const floorsOf = (k, H) => { const n = Math.max(1, Math.floor(H / 2.97)); return k === 0 ? Math.min(3.45, H / n) : k === 1 ? 3.4 : 3.45; };
+// the window of one bay, as the shader draws it
+export function windowOf(w, k, H, c, f) { const q1 = hi(901, 1, w.SD), q2 = hi(902, 2, w.SD), q3 = hi(903, 3, w.SD), r = hi(Math.round(w.u / w.bay) + c, f, w.SD), s1 = 2.52 + .22 * q2; return { has: r >= (k === 0 ? .17 : .05) && f * floorsOf(k, H) + s1 + .34 <= H, w: (.56 + .34 * q1) * (k === 0 ? 1 : 1.12) * (r >= .86 ? .62 : 1) * w.l / w.m, s0: q3 > .84 ? .30 : .98, s1, arc: q3 < .16, r }; }
+function coping(G, b, g, c, lip) { // the top of a wall has a thickness
+  const { X, Z, n } = b, y = g + b.h + .02 + b.sd * .03, O = [], I = []; for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, e = (i + 1) % n; let ax = X[i] - X[a], az = Z[i] - Z[a], bx = X[e] - X[i], bz = Z[e] - Z[i]; const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; ax /= la; az /= la; bx /= lb; bz /= lb; let mx = -az - bz, mz = ax + bx; const q = Math.max(.5, (mx * mx + mz * mz) / 2); mx /= q; mz /= q; O.push([X[i] + mx * .07, Z[i] + mz * .07]); I.push([X[i] - mx * .24, Z[i] - mz * .24]); }
+  const v0 = G.n, B = [0, 0, 20, 0], F = [-1]; for (let i = 0; i < n; i++) for (const p of [O[i], I[i]]) G.v({ p: [p[0], y, p[1]], n: UP, c, aB: B, aH: F });
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = v0 + i * 2, d = v0 + j * 2, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; G.quad(a, d, d + 1, a + 1); const N = [-dz / l, 0, dx / l], M = [dz / l, 0, -dx / l]; let v = G.n; for (const [p, h] of [[I[i], y], [I[j], y], [I[j], y - .75], [I[i], y - .75]]) G.v({ p: [p[0], h, p[1]], n: M, c, aB: B, aH: F }); G.quad(v, v + 1, v + 2, v + 3); if (lip) { v = G.n; for (const [p, h] of [[O[i], y], [O[i], y - .16], [O[j], y - .16], [O[j], y]]) G.v({ p: [p[0], h, p[1]], n: N, c, aB: B, aH: F }); G.quad(v, v + 1, v + 2, v + 3); } }
+}
 function* bldMesh(list) {
   const G = new Geo(BS), S = new Geo(SS); let cnt = 0;
   for (const b of list) {
     const { X, Z, n } = b, R = rnd(b.id * 7 + ((b.x0 * 13) | 0)), sd = Math.floor(R() * 251) / 251, k = b.k, pal = b.town ? b.town.c : col[k], c = pal[(sd * pal.length) | 0], H = b.h, hh = k === 16 ? H + 40 : H, br = .9 + R() * .18, wc = [c[0] * br, c[1] * br, c[2] * br];
     let g = 1e9; for (let i = 0; i < n; i++) g = Math.min(g, ground(X[i], Z[i])); b.y = g; if (b.gone) continue; if (k !== 8) skirt(S, X, Z, n); const roof = k === 8 || k === 9 ? H : H - (k === 1 || k === 10 ? 1 : .7); let u = sd * 9;
     if (k === 8) { for (let i = 0; i < n; i++) box(G, X[i], g, Z[i], .15, .15, H, 0, [.6, .6, .6]); }
-    else for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, dx = X[j] - X[i], dz = Z[j] - Z[i], l = Math.hypot(dx, dz); if (l < .05) continue; const N = [-dz / l, 0, dx / l], v = G.n, bay = k === 16 ? 4.1 : k === 0 ? 3 + sd * .9 : k === 2 || k === 5 ? 2.9 : 0, few = bay && k !== 16 && l < 1.3, m = !bay || few ? l : Math.max(1, Math.round(l / bay)) * bay; if (k === 16 && !i) u = 0; if (bay && k !== 16) u = Math.ceil(u / bay + .01) * bay - (few ? l / 2 : 0); // whole windows on every wall, none round a corner
-      G.v({ p: [X[i], g + H, Z[i]], n: N, c: wc, aB: [u, H, k, sd], aH: [hh] }); G.v({ p: [X[i], g - .3, Z[i]], n: N, c: wc, aB: [u, 0, k, sd], aH: [hh] });
-      G.v({ p: [X[j], g - .3, Z[j]], n: N, c: wc, aB: [u + m, 0, k, sd], aH: [hh] }); G.v({ p: [X[j], g + H, Z[j]], n: N, c: wc, aB: [u + m, H, k, sd], aH: [hh] }); G.quad(v, v + 1, v + 2, v + 3); u += m;
+    else for (const w of facade(b)) {
+      const N = [w.nx, 0, w.nz], v = G.n, x = w.x + w.tx * w.l, z = w.z + w.tz * w.l, u = w.u; for (const [a, d, y, q, h] of [[w.x, w.z, H, u, H], [w.x, w.z, -.3, u, 0], [x, z, -.3, u + w.m, 0], [x, z, H, u + w.m, H]]) G.v({ p: [a, g + y, d], n: N, c: w.c, aB: [q, h, k, w.sd], aH: [hh] }); G.quad(v, v + 1, v + 2, v + 3);
     }
+    b.sd = sd; if (!b.tile && (k <= 2 || k === 5 || k === 7 || k === 10) && H > 2.4) coping(G, b, g, k === 7 ? [wc[0] * 1.08, wc[1] * 1.08, wc[2] * 1.08] : [wc[0] * .55 + .27, wc[1] * .55 + .25, wc[2] * .55 + .21], world.quality >= .8);
     const rc = k === 7 ? [c[0] * .95, c[1] * .95, c[2] * .92] : k === 3 ? wc : [.43 + sd * .15, .39 + sd * .135, .33 + sd * .12], v0 = G.n, P = [];
     let li = 0, ll = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, l = Math.hypot(X[j] - X[i], Z[j] - Z[i]); if (l > ll) { ll = l; li = i; } }
     const j = (li + 1) % n, dx = (X[j] - X[li]) / ll, dz = (Z[j] - Z[li]) / ll, ix = dz, iz = -dx;
@@ -263,6 +283,7 @@ function* bldMesh(list) {
     if (n === 4) G.quad(v0, v0 + 1, v0 + 2, v0 + 3); else for (const t of T.ShapeUtils.triangulateShape(P, [])) G.tri(v0 + t[0], v0 + t[1], v0 + t[2]);
     if (b.tile) { tiled(G, b.tile, g + H - .12, b.town.t[(sd * 7919 | 0) % b.town.t.length], k !== 16 && sd < .5); if (++cnt % 60 === 0) yield; continue; }
     // things on the roof
+    if (k === 0 && ll > 23) { b.cuts = []; const P = Math.round(ll / 10.5); for (let q = 1; q < P; q++) { const x = X[li] + dx * ll * q / P, z = Z[li] + dz * ll * q / P; let d = 1e9; for (let i = 0; i < n; i++) { if (i === li) continue; const e = (i + 1) % n, ex = X[e] - X[i], ez = Z[e] - Z[i], D = ix * ez - iz * ex; if (Math.abs(D) < 1e-6) continue; const t = ((X[i] - x) * ez - (Z[i] - z) * ex) / D, s = ((X[i] - x) * iz - (Z[i] - z) * ix) / D; if (t > .3 && s >= 0 && s <= 1) d = Math.min(d, t); } if (d < 4 || d > 60) continue; b.cuts.push([x, z]); box(G, x + ix * d / 2, g + roof, z + iz * d / 2, .11, d / 2, .72, Math.atan2(dz, dx), [wc[0] * .55 + .28, wc[1] * .55 + .26, wc[2] * .55 + .22]); } b.cutT = [dx, dz]; } // a low wall between the roofs of neighbours
     const an = Math.atan2(dz, dx), W = Math.min(b.x1 - b.x0, b.z1 - b.z0);
     const on = (a, d) => [X[li] + dx * a + ix * d, Z[li] + dz * a + iz * d];
     if ((k === 0 || k === 2 || k === 7) && ll > 6 && W > 6 && H > 3) {
