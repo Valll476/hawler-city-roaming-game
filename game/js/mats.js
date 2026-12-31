@@ -222,6 +222,9 @@ export function roadMat(stencil, wall) {
           if(t>.5){ if(mod(N,2.)>.5) w=max(w*step(.6,abs(abs(x)-0.)),ln(x,.09)*dash); w=max(w,ln(abs(x)-.16,.07)*step(1.5,N)*step(mod(N,2.),.5)); }
         }
         w*=fade*(.50+.50*smoothstep(.22,.55,vn(p*2.4+7.)*.6+gr*.4));
+        float cb=ar(length(p-vec2(104.,272.))-116.,1.5); if(cb>0.&&t<5.5){ // round the old square the streets are laid with small dark setts, in fans
+          float fx=p.x/2.4, fn=floor(fx), ar2=(fract(fx)-.5)*2.; vec2 q=vec2(p.x+.05*vn(p*3.),p.y+.55*ar2*ar2+(mod(fn,2.))*.07)/vec2(.17,.15); float rw=floor(q.y); q.x+=.5*mod(rw,2.)+.3*h21(vec2(rw,fn)); vec2 id=floor(q), u=(fract(q)-.5)*vec2(.17,.15); float h=h21(id), fs=1.-smoothstep(.03,.12,a);
+          vec3 cc=mix(vec3(.175,.178,.182),vec3(.215,.212,.205),n)*(1.+(h-.5)*.55*(.25+.75*fs)); cc*=.90+.18*age; cc=mix(cc,cc*vec3(1.25,1.2,1.1),smoothstep(.62,.8,vn(p*.31+4.))*.6); cc*=1.-.52*fs*smoothstep(-.012,.012,max(abs(u.x)-.070,abs(u.y)-.060)); cc*=1.+.16*fs*smoothstep(.05,.0,length(u)); c=mix(c,cc,cb); w*=1.-cb; }
         // zebra crossings where there are traffic lights
         float z=vE.z>.5?vE.x:1e3; z=min(z,vE.w>.5?vE.y:1e3);
         if(t<1.5&&z>8.5&&z<12.) w=max(w,step(fract(x/1.1),.55)*step(abs(x),hw-.5)*.85);
@@ -238,7 +241,7 @@ export function roadMat(stencil, wall) {
         vec3 c1=t<6.5?vec3(.56,.53,.47):vec3(.51,.47,.40), c2=pal<.35?vec3(.55,.33,.25):pal<.6?vec3(.62,.51,.29):vec3(.41,.40,.38); float mo=t<6.5?step(.5,fract(s/3.6))*step(.75,o)*step(o,1.95)+step(.5,fract(floor(o/.24)*.5))*step(o,.8)*.0:step(.70,h)*.5; c=mix(c1,c2,mo*(.35+.45*step(.35,pal)))*(.86+.20*n);
         c*=1.+(h-.5)*.26*(.25+.75*fd); c*=1.-.30*max(li(min(q.x,1.-q.x)*.48,.010,a),li(min(q.y,1.-q.y)*.24,.010,a)); c=mix(c,vec3(.52,.43,.31),smoothstep(.55,.8,vn(p*.7+4.))*.38); c*=1.-.45*smoothstep(.16,.0,o+.02)*step(-.5,o);
         if(t>6.5){ float kb=ar(abs(o-.16)-.13,a); c=mix(c,vec3(.60,.58,.53)*(.88+.16*g)*(1.-.35*li(min(fract(s),1.-fract(s)),.02,a)),kb); } // the kerb, stone by stone
-        if(t<6.5){ float kb=1.-step(.42,abs(abs(x)-hw-.1)); c=mix(c,mix(vec3(.17),vec3(.86,.84,.78),step(.5,fract(s/2.4))),kb*step(5.,min(vE.x,vE.y))); } }
+        if(t<6.5){ float kb=1.-step(.42,abs(abs(x)-hw-.1)); c=mix(c,mix(vec3(.78,.55,.10),vec3(.82,.80,.74),step(.5,fract(s/2.4)))*(1.-.42*smoothstep(.45,.8,vn(vec2(s*1.7,x*6.)))),kb*step(5.,min(vE.x,vE.y))); } }
       else if(t<8.5){ c=vec3(.66,.63,.57)*(.82+.2*n+.1*g); c*=.93+.07*step(.06,fract(s/6.)); }
       else { c=mix(vec3(.24),vec3(.30),n)*(.93+.1*g); float w=ln(x,.45)*step(fract(s/50.),.6); w=max(w,ln(abs(x)-hw+1.,.45)); c=mix(c,vec3(.85),w*.8); }
       diffuseColor.rgb=c;`,
@@ -295,8 +298,18 @@ void top_(inout vec3 c,float k,vec2 p,float n,float g){
 `;
 const LANDMARK = `
         if(k>10.5){ float a=gA, fd=1.-smoothstep(.05,.24,a); vec3 V=normalize(vW-uCam);
-          if(k<12.5){ float bh=k<11.5?.26:.2; ash(c,vec2(u,y),vec2(bh*2.2,bh),.013,.34,sd); c*=.88+.24*fb(vec2(u*.22,y*.16)+sd*31.); c=mix(c,c*vec3(1.12,1.04,.90),smoothstep(.55,.8,vn(vec2(u*.5,y*.9)+sd*5.))*.5); // courses of brick, burnt lighter and darker
+          if(k<12.5){ float bh=k<11.2?.26:k<11.5?.09:.2; ash(c,vec2(u,y),vec2(bh*2.2,bh),k>11.2&&k<11.5?.008:.013,k>11.2&&k<11.5?.24:.34,sd); c*=.88+.24*fb(vec2(u*.22,y*.16)+sd*31.); c=mix(c,c*vec3(1.12,1.04,.90),smoothstep(.55,.8,vn(vec2(u*.5,y*.9)+sd*5.))*.5); // courses of brick, burnt lighter and darker
             c=mix(c,c*vec3(.62,.60,.60),smoothstep(1.1,.1,y+vn(vec2(u*1.3,3.))*.7)*.7); if(H<300.) c*=1.-.26*smoothstep(.5,.9,vn(vec2(u*2.7,y*.18)+sd*20.))*smoothstep(2.4,.1,H-y);
+            if(k>11.2&&k<11.35){ // the tall fronts of the Citadel: slits along the top, small vents, a row of arched windows, brick diamonds, little square holes lower down
+              float t=H-y, bw=2.0+.6*fract(sd*7.3), id=floor(u/bw), z=(fract(u/bw)-.5)*bw, pg=0.; vec3 r=vec3(h21(vec2(id,sd*71.)),h21(vec2(id*3.,sd*37.)),h21(vec2(id,sd*13.+4.))); c=mix(c,c*vec3(.84,.79,.75),smoothstep(.42,.72,fb(vec2(u*.3,y*.2)+sd*60.))*.55); c=mix(c,c*vec3(1.14,1.12,1.08),smoothstep(.55,.8,vn(vec2(u*.22,y*.35)+sd*33.))*.6); c*=1.-.24*smoothstep(.5,.85,vn(vec2(u*1.9,y*.12)+sd*20.))*smoothstep(6.,.3,t);
+              if(sd>.12){ float gu=fract(u/2.7)*2.7; c*=1.-.55*ar(abs(fract(u/.22)-.5)*.22-.05,a)*ar(abs(t-.75)-.36,a)*ar(abs(gu-1.35)-1.05,a)*step(.35,fract(sd*5.7)); c*=1.-.25*li(abs(t-1.28),.035,a);
+                c=mix(c,vec3(.06,.045,.035),ar(max(abs(z)-.12,abs(t-2.05)-.21),a)*step(.2,r.y)*.9); float ac=r.z>.45?-1.9:0., ww=.33+.07*fract(sd*11.); c*=1.-.22*li(abs(max(abs(z)-ww-.16,abs(t-3.95)-1.12)),.03,a)*step(.16,r.x);
+                if(r.x>.16) pg=hole(c,vec2(z,y),ww,H-4.85,H-3.05,ac,.26,r,vec3(.19,.14,.10),.045,ww,.45); c*=1.-.28*li(abs(t-5.3),.04,a);
+                vec2 q=vec2(u,y)/.62; float on=ar(abs(t-6.15)-.52,a)*step(.4,fract(sd*3.1)); c*=1.+on*.24*(max(li(abs(fract(q.x+q.y)-.5),.13,a/.62),li(abs(fract(q.x-q.y)-.5),.13,a/.62))-.45);
+                if(H>8.&&r.y>.25) c=mix(c,vec3(.055,.04,.03),ar(max(abs(z)-.19,abs(t-7.7)-.24),a)*.92);
+              } else { float gu=mod(u,13.)-6.5, cz=(fract(gu/1.15)-.5)*1.15; if(abs(gu)<2.3) pg=hole(c,vec2(cz,y),.27,H-3.3,H-1.9,-1.9,.5,r,vec3(.10),.0,0.,0.); }
+              c=mix(c,vec3(.56,.47,.36)*(.7+.5*vn(vec2(u*2.,y*3.))),smoothstep(.9,-.5,y-3.2+1.6*vn(vec2(u*.5,sd*9.)))*.55); glowW=pg*step(.78,r.y)*.7; glowC=vec3(1.,.68,.36); }
+            if(k>11.35&&k<11.5){ vec2 g=vec2(u,y)/vec2(.27,.185), f=(abs(fract(g)-.5)-vec2(.36,.34))*vec2(.27,.185); c*=mix(1.06,.26,mod(floor(g.x)+floor(g.y),2.)*ar(max(f.x,f.y),a)); } // a lattice: every second brick left out
             if(k>11.5){ // raised brick laid in diamonds, chevrons and keys between thin bands, with blue-glazed bricks set in
               float b=floor(y/3.9), t=fract(y/3.9)*3.9, m=mod(b+floor(sd*3.),3.), w=a/1.3, on=0., bl=0., hi=0.; vec2 d=vec2(u,t)/1.3, s=vec2(dot(uSun,gT),uSun.y)*.045;
               for(int i=0;i<2;i++){ vec2 e=i==0?d:d+s; float e1=.5-abs(fract(e.x+e.y)-.5), e2=.5-abs(fract(e.x-e.y)-.5), o=0.; // the second look, a little toward the sun, gives the relief its light and shade
@@ -304,8 +317,8 @@ const LANDMARK = `
                 else if(m<1.5){ float z=fract((e.y*1.3+abs(fract(e.x)-.5)*1.7)/.78); o=li(abs(z-.5),.24,a/.78); if(i==0) bl=li(abs(z-.02),.07,a/.78)+li(abs(z-.98),.07,a/.78); }
                 else { o=max(li(e1,.1,w),li(abs(e2-.25),.08,w)); if(i==0) bl=li(e2,.07,w)*step(.3,e1); }
                 if(i==0) on=o; else hi=on-o; }
-              float bd=step(t,.62); bl*=1.-bd; hi*=1.-bd; c*=mix(.80,1.20,on)*(1.+.42*hi*(1.-uNight)); c=mix(c,vec3(.05,.27,.42)*(.8+.5*h21(floor(vec2(u,y)/.2))),min(1.,bl)*.85); mir+=skyc(reflect(V,gN)*vec3(1.,.3,1.)+vec3(0.,.3,0.))*min(1.,bl)*.05;
-              c=mix(c,vec3(.62,.44,.27)*(.85+.3*step(.5,fract(u/.42))),bd); c=mix(c,vec3(.05,.27,.40),bd*max(li(abs(t-.31),.11,fw.y)*step(.35,vn(vec2(u*4.5,b*3.))),0.)); c*=1.-.30*li(abs(t-.62),.035,a)+.20*li(abs(t-.56),.03,a); }
+              float bd=step(t,.62); bl*=1.-bd; hi*=1.-bd; if(k>12.2) bl=0.; c*=mix(.80,1.20,on)*(1.+.42*hi*(1.-uNight)); c=mix(c,vec3(.05,.27,.42)*(.8+.5*h21(floor(vec2(u,y)/.2))),min(1.,bl)*.85); mir+=skyc(reflect(V,gN)*vec3(1.,.3,1.)+vec3(0.,.3,0.))*min(1.,bl)*.05;
+              c=mix(c,vec3(.62,.44,.27)*(.85+.3*step(.5,fract(u/.42))),bd); c=mix(c,vec3(.05,.27,.40),bd*step(k,12.2)*max(li(abs(t-.31),.11,fw.y)*step(.35,vn(vec2(u*4.5,b*3.))),0.)); c*=1.-.30*li(abs(t-.62),.035,a)+.20*li(abs(t-.56),.03,a); }
           } else if(k<13.5){ // glass that mirrors the sky and the city across the street, and shows lit rooms after dark
             float bw=1.5+sd*.6, fh2=3.4; vec2 cell=vec2(floor(u/bw),floor(y/fh2)), q=vec2(fract(u/bw)*bw,fract(y/fh2)*fh2), qe=min(q,vec2(bw,fh2)-q); float r=h21(cell+sd*50.), r3=h21(cell*vec2(.37,1.)+7.), far=smoothstep(.35,1.1,a), mu=max(li(qe.x,.045,fw.x),max(li(qe.y,.055,fw.y),li(abs(q.y-.80),.03,fw.y)));
             vec3 N=normalize(gN+(vec3(r,h21(cell+3.1),r3)-.5)*.036*(1.-far)), R=reflect(V,N); float gz=pow(1.-min(1.,abs(dot(V,gN))),3.), up=clamp(vW.y*.0085,0.,1.); R.y=R.y*.85+.40+.50*up; R=normalize(R);

@@ -1,7 +1,7 @@
 // The heart of the city: the governor's house, two bazaars, and three places up on the Citadel. True outlines; fronts and roofs partly guessed.
 import { ground } from './city.js';
 import { solid, clear } from './world.js';
-import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, PANELS, SHOPS, TILED, GLOW, FLOOD, grow, oval, inside, rnd } from './kit.js';
+import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, PANELS, SHOPS, TILED, GLOW, FLOOD, grow, bounds, oval, inside, rnd } from './kit.js';
 import { pools, palm, shades } from './lm-fun.js';
 import { rect, local, sides, teeth, CROWN, ZIG, cupola, eyes, archLine } from './lm-grand.js';
 import { machines } from './lm-towers.js';
@@ -19,14 +19,30 @@ function* governorate(k, s) {
 }
 
 // ---------------------------------------------------------------- Nishtiman Bazaar: arcades of shops along the ring road, a long glass vault, a great blue dome at the corner
-function* nishtiman(k, s) {
-  const R = B.nsh, S = C('#dcbf8e'), W = C('#f3e8cc'), D = C('#b88d58'), TQ = C('#2b8d96'), H = 14.6; k.at(0, 0, 0); k.lit = .36;
-  k.ring(R, 0, 4.9, C('#e2d1aa'), { k: SHOPS, s: .37, H: 40 }); k.slabs(R, 4.7, 4.7, 1, 1.5, .3, W, FLOOD); yield; k.ring(R, 4.9, H, S, { k: STONE, s: .6, H: H - 4.9, y: -4.9, bay: 3.2 }); k.lid(R, H - .6, C('#cbb58c')); k.slabs(R, H - .5, H - .5, 1, .6, .6, W, FLOOD); teeth(k, R, H + .1, 2.1, CROWN, .3, W, FLOOD); yield; k.ribs(R, 9.6, 4.9, H + .1, .5, .7, D, FLOOD); yield;
-  yield* vault(k, [[187.5, 555], [187.5, 530], [187.5, 501]], 7, H - .6, 6.4, { gap: 7, t: .24 }); yield* vault(k, [[205, 467], [232, 456], [262, 441], [294, 427], [322, 425], [352, 423], [392, 429.5], [434, 437]], t => 6.6 - 2.2 * t, H - .6, t => 6.2 - 2 * t, { gap: 8, t: .24 });
-  k.turn(187, H - .6, 482, [[10.6, 0], [10.6, 1.5], [9.6, 1.5]], W, 8, FLOOD, Math.PI / 8, TAU + Math.PI / 8); cupola(k, 187, H + .9, 482, 8.4, TQ, S, { drum: 3.4, tip: .4 }); eyes(k, 187, 482, 8.84, H + 1.5, 2.1, .5, 20); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; cupola(k, 187 + Math.cos(a) * 12.6, H - .6, 482 + Math.sin(a) * 12.6, 1.9, TQ, S, { drum: 1 }); } yield;
-  for (const [x, z, r] of [[449, 443, 4], [470, 450, 3], [491, 457.5, 4], [213, 486, 0], [292, 427, 0]]) if (r) { cupola(k, x, H - .6, z, r, TQ, S, { drum: 1.6 }); eyes(k, x, z, r * 1.06, H - .1, .9, .3, 12); } yield;
-  for (const [x, z, w, h] of [[190, 460, 15, 21], [252, 430, 12, 19], [320, 413, 12, 19], [405, 422, 11, 18]]) { onSide(k, R, x, z, 1.7, (q, e) => { iwan(q, w, h, 4.5, { c: S, w: W, b: TQ, sign: 'nish', in: mul(S, .92) }); for (const e of [-1, 1]) { cupola(q, e * (w / 2 - 1.3), h + .2, -2.2, 1.15, TQ, W, { drum: .7 }); q.box(e * (w / 2 + .9), 0, .2, .4, .4, 4.4, D); q.ball(e * (w / 2 + .9), 4.7, .2, .4, .45, .4, [1, .84, .5], GLOW, 8); } }, .5); yield; }
-  machines(k, R, H - .6, 24, 11); folk(s, [[204, 446], [180, 459], [252, 427], [256, 424], [322, 408], [318, 409], [402, 416], [330, 410], [240, 432], [190, 452], [410, 418], [262, 421]].map(([x, z], i) => [x, z, i * 2.1])); pools(s, [[188, 454, 13], [251, 427, 12], [320, 409, 12], [405, 418, 11], [470, 440, 12]]);
+function* nishtiman(k, s) { // a long white block: red granite shops below, a band of crosses, rows of small square windows, open stair halls of grey frames between the wings
+  const R = B.nsh, W = C('#fbfbf8'), W2 = C('#e6e8e8'), RG = C('#7d5347'), RD = C('#5c3a32'), GR = C('#9aa3a3'), DK = C('#1c2023'), MT = C('#8e9799'), H = 21.4, Y1 = 6.4, Y2 = 9.9; k.at(0, 0, 0); k.lit = .3;
+  k.ring(R, 0, Y1, RG, { k: 11.15, s: .15, H: 400 }).ring(R, Y1, H, W, FLOOD).lid(R, H - .5, C('#a9adaa')); k.slabs(R, .5, .5, 1, .12, .5, RD); k.slabs(R, Y1 - .1, Y1 - .1, 1, .55, .45, W, FLOOD); k.slabs(R, Y2 - .35, Y2 - .35, 1, .5, .45, W, FLOOD); for (let y = 13.7; y < H - 1; y += 3.8) k.slabs(R, y, y, 1, .14, .16, W2, FLOOD); k.slabs(R, H - .3, H - .3, 1, .6, .45, W, FLOOD); yield;
+  let c = 0; for (const e of sides(R)) {
+    if (e.l < 5) continue; const n = Math.max(1, Math.round(e.l / 4.5)), w = e.l / n; let run = -1;
+    for (let i = 0; i < n; i++) { const P = (t, d) => e.at((i + .5) / n + t / e.l, d), q = (a, b, y0, y1, d, col, o) => { const p = P(a, d), r = P(b, d); k.face([[p[0], y1, p[1]], [p[0], y0, p[1]], [r[0], y0, r[1]], [r[0], y1, r[1]]], col, o); }, hall = n > 9 && i % 15 > 11; c++;
+      if (hall) { // open stair hall: a grey frame with floors behind glass
+        q(-w / 2, w / 2, Y1 + .4, H - .4, .16, mul(DK, 1.5), { k: GLASS, s: .2, H }); for (const t of [-w / 2, 0]) { const [x, z] = P(t, .3); k.box(x, Y1 + .3, z, .26, .3, H - Y1 - .6, GR, e.a); } for (let y = Y2; y < H; y += 3.8) { const [x, z] = P(0, .3); k.box(x, y - .3, z, w / 2, .36, .5, GR, e.a); k.box(x, y + 1.15, z, w / 2, .05, .08, MT, e.a); } if (run < 0) run = i; { const [x, z] = P(0, .8); k.box(x, 4.7, z, w / 2, 1.1, .3, MT, e.a); } q(-w / 2 + .4, w / 2 - .4, .2, 4.6, .1, DK, { k: GLASS, s: .4, H: 4.6 }); continue; }
+      const p = P(-1.75, .1), r = P(1.75, .1); k.fill(p, r, 1.5, .3, 3.5, 1.0, -.02, W, FLOOD, 4); k.fill(P(-1.75, .14), P(1.75, .14), 1.24, .3, 3.4, .84, -.02, DK, { k: SHOPS, s: (c * .37) % 1, H: 4.3 }, 4); if (c % 3 === 0) q(-1.2, 1.2, 3.0, 3.6, .17, [C('#1d5fa8'), C('#c23a2c'), C('#d9a42c'), C('#2f7d4a')][(c / 3 | 0) % 4], FLOOD);
+      if (c % 2) { q(-.72, .72, 7.35, 8.95, .06, DK, { k: GLASS, s: .1, H: 9 }); } else { q(-1.1, 1.1, 7.3, 9.0, .05, C('#a97f78')); for (const g of [-1, 1]) { const a = P(-g * 1.05, .12), b = P(g * 1.05, .12); k.bar([a[0], 7.35, a[1]], [b[0], 8.95, b[1]], .07, W, FLOOD); } } for (const t of [-1.9, -1.55, 1.55, 1.9]) { const [x, z] = P(t, .16); k.box(x, 6.75, z, .11, .16, 2.8, W, e.a, FLOOD); }
+      for (let f = 0; f < 3; f++) { const y = 11.1 + f * 3.8; q(-1.45, 1.45, y - .12, y + 1.62, .05, W2, FLOOD); q(-.7, .7, y, y + 1.5, .09, DK, { k: GLASS, s: (c * .13 + f * .31) % 1, H: 30 }); }
+    } yield;
+  }
+  // a long curved metal roof over the walk along the top
+  for (const [L, w] of [[[[196, 466], [232, 448], [284, 423], [322, 421]], 5.4], [[[368, 425], [402, 429], [440, 438], [488, 455]], 4.6], [[[180, 552], [177, 520], [176, 488]], 5]]) for (let i = 0; i + 1 < L.length; i++) { const [a, b] = [L[i], L[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, Q = (p, j) => { const t = j / 6 * 2 - 1; return [p[0] + nx * w * t, H + 1.4 + 1.7 * (1 - t * t), p[1] + nz * w * t]; }; for (let j = 0; j < 6; j++) { k.face([Q(a, j), Q(b, j), Q(b, j + 1), Q(a, j + 1)], MT, FLOOD).face([Q(a, j + 1), Q(b, j + 1), Q(b, j), Q(a, j)], mul(MT, .7)); } for (let g = 0; g <= l; g += 5) for (const j of [0, 6]) { const p = Q([a[0] + (b[0] - a[0]) * g / l, a[1] + (b[1] - a[1]) * g / l], j); k.box(p[0], H - .4, p[2], .1, .1, 1.8, MT); } } yield;
+  machines(k, R, H - .5, 16, 11); for (const [x, z] of [[214, 452], [217, 451], [352, 421]]) { k.box(x, H - .4, z, .12, .12, 1.4, MT); k.ball(x, H + 1.6, z, 1.25, 1.25, .4, C('#b9bdb9'), 0, 12); }
+  onSide(k, R, 187, 461, 1.7, q => { q.arch([-6, 2.4], [6, 2.4], 3.6, 0, 5.9, .5, 9.2, 3.2, RG, { k: 11.15, s: .15, H: 400 }, RD, 5); for (const e of [-1, 1]) q.box(e * 5.2, 0, 2.5, .5, .5, 8.8, RD); q.box(0, 9, .8, 6.6, 2.1, .7, W, 0, FLOOD); q.sign('nish', 0, 7.7, 2.6, 8); }, .5);
+  folk(s, [[204, 446], [180, 459], [252, 427], [256, 424], [322, 408], [318, 409], [402, 416], [330, 410], [240, 432], [190, 452], [410, 418], [262, 421]].map(([x, z], i) => [x, z, i * 2.1])); pools(s, [[188, 454, 13], [251, 427, 12], [320, 409, 12], [405, 418, 11], [470, 440, 12]]);
+}
+// the market in front of it: tables under blue and red parasols, as on a holiday
+function* market(k, s) {
+  const R = B.nr1, r = rnd(5), CL = ['#2f63c4', '#2a56ae', '#3b78d0', '#d0454a', '#c93b50', '#e6e4de'].map(C), b = bounds(R), G = []; k.at(0, 0, 0); k.lit = .3; k.lid(R, .1, C('#9a8f80')); let n = 0;
+  for (let x = b[0] - b[2] + 1.6; x < b[0] + b[2]; x += 3.7) for (let z = b[1] - b[3] + 1.6; z < b[1] + b[3]; z += 3.7) { const u = x + (r() - .5) * .8, v = z + (r() - .5) * .8; if (!inside(R, u, v)) continue; const c = CL[(r() * 6) | 0], y = 2.5 + r() * .5, w = 1.75 + r() * .3, a = r() * .5; k.at(u, 0, v, a); for (let i = 0; i < 4; i++) { const t = i * Math.PI / 2, P = q => [Math.cos(t + q) * w * 1.35, y, Math.sin(t + q) * w * 1.35], p = P(-Math.PI / 4), e = P(Math.PI / 4), m = [0, y + .75, 0]; k.face([e, p, m], c).face([p, e, m], mul(c, .55)); k.face([p, e, [e[0], y - .25, e[2]], [p[0], y - .25, p[2]]], mul(c, .9)).face([e, p, [p[0], y - .25, p[2]], [e[0], y - .25, e[2]]], mul(c, .7)); } k.box(0, 0, 0, .04, .04, y + .7, C('#8a8a88')); k.box(0, .1, 0, 1.35, .75, .75, WOOD); const g = [C('#d8842a'), C('#7aa03a'), C('#b8332a'), C('#e8d9a8'), C('#4a6fa8'), C('#d88aa0')]; for (let i = -1; i < 2; i++) k.ball(i * .85, .95, 0, .4, .2, .6, g[(r() * 6) | 0], 0, 6); if (r() < .4) G.push([u + 1.6, v + 1.2, r() * 6]); k.at(0, 0, 0); if (++n % 12 === 0) yield; }
+  folk(s, G);
 }
 
 // ---------------------------------------------------------------- Downtown Erbil: curved halls along a street under one long arc of glass
@@ -79,7 +95,7 @@ function* row(k, s, R, seed) {
 }
 
 export default site => {
-  site(-330, -106, 44, governorate, 'Erbil Governorate', 27); site(310, 470, 175, nishtiman, 'Nishtiman Bazaar', 22); site(440, 690, 250, downtown, 'Downtown Erbil', 23); site(29.7, -21.3, 16, hammam, 'Citadel Hammam', 12); site(83.5, 114.4, 22, textile, 'Kurdish Textile Museum', 14); site(-11, -170, 14, ahmadiya, 'Ahmadiya Gate', 16);
-  [['nr1', 226, 405, 88], ['nr2', 341, 373, 26], ['nr3', 340, 388, 34]].forEach(([n, x, z, r], i) => { site(x, z, r, function* (k, s) { yield* row(k, s, B[n], i + 3); }); clear(grow(B[n], 2.2)); });
+  site(-330, -106, 44, governorate, 'Erbil Governorate', 27); site(310, 470, 175, nishtiman, 'Nishtiman Bazaar', 28); site(440, 690, 250, downtown, 'Downtown Erbil', 23); site(29.7, -21.3, 16, hammam, 'Citadel Hammam', 12); site(83.5, 114.4, 22, textile, 'Kurdish Textile Museum', 14); site(-11, -170, 14, ahmadiya, 'Ahmadiya Gate', 16);
+  site(226, 405, 88, market); clear(grow(B.nr1, 2.2)); [['nr2', 341, 373, 26], ['nr3', 340, 388, 34]].forEach(([n, x, z, r], i) => { site(x, z, r, function* (k, s) { yield* row(k, s, B[n], i + 3); }); clear(grow(B[n], 2.2)); });
   clear(grow(B.gov, 13)); clear(grow(B.nsh, 5)); for (const d of [B.d1, B.d2, B.d3, B.d4, B.d6, B.d7, B.d8, B.d9]) clear(grow(d, 3)); clear(oval(-11, -170, 10, 7, 12)); for (const e of [-1, 1]) solid(oval(-11 + Math.cos(2.78) * 6.2 * e, -170 + Math.sin(2.78) * 6.2 * e, 2.3, 2.3, 8), 11);
 };

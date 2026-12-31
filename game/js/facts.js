@@ -15,7 +15,7 @@ export const LOOK = {
   'Sami Abdulrahman Park': [66, 8, .5, 'The green heart of the city, with two lakes and a rose garden.', -2130, -57],
   'Jalil Khayat Mosque': [50, 48, 5.6, 'The largest mosque in the city, finished in 2007. The dome is 48 m tall and 20 m across.', 860, -1092],
   'Khanaqa Mosque': [30, 24, .6, ''],
-  'Saint Joseph Cathedral, Ankawa': [27, 33, 2.75, 'Built in the style of old Babylon, with a main gate like the Ishtar Gate. Finished in 1981 and renewed in 2017.', -1512, -4006],
+  'Saint Joseph Cathedral, Ankawa': [27, 33, 2.75, 'Cream stone with stepped battlements, after old Babylon. Finished in 1981 and renewed in 2017.', -1512, -4006],
   'Statue of the Virgin Mary': [9, 16, 2.85, 'Our Lady with open arms, in the middle of Ankawa.'],
   'Hanging Gardens of Babylon Park': [96, 40, .55, 'Opened in June 2026. Its 63 m flagpole is said to be the tallest in Iraq, and the walk round the hill is 415 m long.', -118, -4600],
   'Qasra Knoll': [42, 9, .5, 'An old mound among the houses of Ankawa.'],

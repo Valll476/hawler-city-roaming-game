@@ -388,7 +388,7 @@ function* propMeshes(cx, cz, blds, nbr) {
       const an = Math.atan2(P.dz * sd, -P.dx * sd), y = P.h; lamps.push([x, y, z, an, 1]); pools.push([x + P.dz * 3 * sd, y + .16, z - P.dx * 3 * sd, 0, main ? 11 : 9]);
     }
     if (c <= 4 || c === 6) for (let s = ph + 4; s < len - 6; s += main ? 13 : c === 4 ? 19 : 31) for (const sd of [-1, 1]) {
-      if (R() < (c === 6 ? .55 : .3)) continue; at(e, s + R() * 3, P); if (Math.abs(P.h - ground(P.x, P.z)) > .3) continue; const o = (w + (c === 6 ? 1.1 : 1.7)) * sd, x = P.x - P.dz * o, z = P.z + P.dx * o; if (inC(x, z) && off(x, z, .5) && free(x, z, .7)) tree(x, z, main ? (e % 3 === 0 ? 2 : e % 3 === 1 ? 1 : 0) : 0, main ? .85 + R() * .3 : .55 + R() * .3);
+      if (R() < (c === 6 ? .55 : .3)) continue; at(e, s + R() * 3, P); if (Math.abs(P.h - ground(P.x, P.z)) > .3) continue; const o = (w + (c === 6 ? 1.1 : 1.7)) * sd, x = P.x - P.dz * o, z = P.z + P.dx * o; if (inC(x, z) && dry(x, -z) && off(x, z, .5) && free(x, z, .7)) tree(x, z, main ? (e % 3 === 0 ? 2 : e % 3 === 1 ? 1 : 0) : 0, main ? .85 + R() * .3 : .55 + R() * .3);
       if (++n % 60 === 0) yield;
     }
     if ((c === 4 || c === 6 || c === 5 || c === 7) && w > 2.6 && city.H[city.st[e]] < 15) for (let s = 10 + ph * .4; s < len - 11; s += 6.6 + R() * 9) for (const sd of [-1, 1]) {
@@ -412,14 +412,20 @@ const treePts = new Map();
 // ---------------------------------------------------------------- one-off landmarks
 function buildSpecials() {
   for (const p of city.places) if (p.t === 'tree') { const k = Math.floor(p.x / CH) + ',' + Math.floor(p.z / CH); let l = treePts.get(k); if (!l) treePts.set(k, l = []); l.push(p); }
-  const G = new Geo(BS), A = new Geo(RS), wallC = lin('#b99a72');
-  // Citadel perimeter wall, open where a road passes through
-  const L0 = city.citadel.l; let wu = 0;
+  const G = new Geo(BS), A = new Geo(RS);
+  // the outer houses of the Citadel stand shoulder to shoulder and make its wall: tall brick fronts of different heights, open where a road passes through
+  const L0 = city.citadel.l, WR = rnd(1907), TINTS = ['#c9b095', '#d0b799', '#bfa68c', '#ccb291', '#c4ae97'].map(h => lin(h)), BK = 11.25, side = (A0, B0, y0, y1, c, k, sd, u0 = 0) => { const l = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]) || 1, nx = -(B0[1] - A0[1]) / l, nz = (B0[0] - A0[0]) / l, v = G.n; for (const [w, yy, u] of [[A0, y1, 0], [A0, y0, 0], [B0, y0, l], [B0, y1, l]]) G.v({ p: [w[0], yy, w[1]], n: [nx, 0, nz], c, aB: [u0 + u, yy - y0, k, sd], aH: [y1 - y0] }); G.quad(v, v + 1, v + 2, v + 3); }, top = (R, y, c) => { const v = G.n; for (const p of R) G.v({ p: [p[0], y, p[1]], n: UP, c, aB: [0, 0, 20, 0], aH: [-1] }); G.quad(v, v + 1, v + 2, v + 3); };
   for (let i = 0; i < L0.length; i++) {
-    const p = L0[i], q = L0[(i + 1) % L0.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.max(1, Math.round(len / 5));
-    for (let s = 0; s < k; s++) { const a = (s + .5) / k, x = p[0] + (q[0] - p[0]) * a, z = p[1] + (q[1] - p[1]) * a, N = nearest(x, z, 9, null, NRX); if (N.e >= 0 && N.d < city.w[N.e] + 1) continue; const a0 = s / k, a1 = (s + 1) / k, dx = (q[0] - p[0]) / len, dz = (q[1] - p[1]) / len, P = [[p[0] + (q[0] - p[0]) * a0, p[1] + (q[1] - p[1]) * a0], [p[0] + (q[0] - p[0]) * a1, p[1] + (q[1] - p[1]) * a1]], H = 7.4, y = 21.4, u = wu; wu += len / k;
-      for (const o of [-1, 1]) { const nx = -dz * o, nz = dx * o, [A0, B0] = o > 0 ? [P[0], P[1]] : [P[1], P[0]], v = G.n; for (const [w, yy, uu] of [[A0, H, 0], [A0, 0, 0], [B0, 0, len / k], [B0, H, len / k]]) G.v({ p: [w[0] + nx * .5, y + yy, w[1] + nz * .5], n: [nx, 0, nz], c: wallC, aB: [u + (o > 0 ? uu : len / k - uu), yy, 7, .4], aH: [H] }); G.quad(v, v + 1, v + 2, v + 3); }
-      const v = G.n; for (const [w, o] of [[P[0], 1], [P[1], 1], [P[1], -1], [P[0], -1]]) G.v({ p: [w[0] - dz * .5 * o, y + H, w[1] + dx * .5 * o], n: UP, c: wallC, aB: [0, 0, 7, 0], aH: [-1] }); G.quad(v, v + 1, v + 2, v + 3); }
+    let p = L0[i], q = L0[(i + 1) % L0.length]; if ((q[0] - p[0]) * (p[1] + q[1]) - (q[1] - p[1]) * (p[0] + q[0]) > 0) { const t = p; p = q; q = t; } const len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(len / 2.5)), dx = (q[0] - p[0]) / len, dz = (q[1] - p[1]) / len, at = (s, d) => [p[0] + dx * s - dz * d, p[1] + dz * s + dx * d], shut = s => { const [x, z] = at(s, 0), N = nearest(x, z, 9, null, NRX); return N.e >= 0 && N.d < city.w[N.e] + 1 || x > 43 && x < 69 && z > 136; }; // the south gate has its own building
+    for (let j = 0; j < n;) {
+      if (shut((j + .5) * len / n)) { j++; continue; } const room = 4 + ((WR() * 4) | 0); let e = j + 1; while (e < n && (e - j < room || n - e < 3) && !shut((e + .5) * len / n)) e++; const s0 = j * len / n, s1 = e * len / n, [mx, mz] = at((s0 + s1) / 2, 0), fresh = mz > 136 && (mx > 2 && mx < 44 || mx > 68 && mx < 84), h = fresh ? 10.2 : 6.6 + WR() * 4.2, d = fresh ? .5 : WR() * 1.3, c = fresh ? lin('#d2bba0') : TINTS[(WR() * 5) | 0], sd = fresh ? .06 : .16 + WR() * .8, y0 = 20.2, y1 = 23.8 + h, A0 = at(s0, d), B0 = at(s1, d), A1 = at(s0, -.8), B1 = at(s1, -.8);
+      side(A0, B0, y0, y1, c, 11.3, sd); side(B1, A1, y0, y1, c, BK, .4); side(A1, A0, y0, y1, c, BK, .4); side(B0, B1, y0, y1, c, BK, .4); top([A0, B0, B1, A1], y1, c); const l = s1 - s0, a = Math.atan2(dz, dx);
+      if (!fresh && l > 9 && WR() < .34) { // a wooden balcony on brackets, over blind arches or bare wall
+        const w = Math.min(l * .7, 8), [bx, bz] = at((s0 + s1) / 2, d + .7), y = y1 - 5.15, W = lin('#6b4a30'); box(G, bx, y, bz, w / 2, .75, .16, a, W); for (let g = 0; g <= 6; g++) { const [ex, ez] = at((s0 + s1) / 2 - w / 2 + w * g / 6, d + .5); box(G, ex, y - .35, ez, .07, .55, .35, a, W); const [fx, fz] = at((s0 + s1) / 2 - w / 2 + w * g / 6, d + 1.38); box(G, fx, y + .16, fz, .05, .05, .95, a, W); } const [rx, rz] = at((s0 + s1) / 2, d + 1.38); box(G, rx, y + 1.05, rz, w / 2, .05, .07, a, W); box(G, rx, y + .6, rz, w / 2, .03, .05, a, W);
+      }
+      if (!fresh && WR() < .4) { const [bx, bz] = at(s0 + .7, d + .35), b = y1 - 2 - WR() * 3; box(G, bx, y0, bz, .7, .55, b - y0, a, c); } // a buttress
+      j = e;
+    }
   }
   // The great flag on the Citadel
   lathe(G, 0, 23.5, -20, [[1.4, 0], [1.4, .8], [.35, .9], [.18, 40], [.4, 40.1, GOLD], [.02, 41]], [.8, .8, .8], 8);
@@ -432,17 +438,10 @@ function buildSpecials() {
     if (p.t === 'stadium' && Math.hypot(p.x - 224, p.z - 2073) > 90) stadium(G, p);
     if (p.t === 'runway' || p.t === 'taxiway') { const l = p.l, w = p.t === 'runway' ? 30 : 11; let s = 0; for (let i = 0; i < l.length; i++) { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = -(b[1] - a[1]) / dl, rz = (b[0] - a[0]) / dl; if (i) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); for (const d of [-w, w]) A.v({ p: [l[i][0] + rx * d, p.t === 'runway' ? .16 : .13, l[i][1] + rz * d], n: UP, aR: [d, s, w, p.t === 'runway' ? 9 : 5], aE: [0, 0, 0, 0] }); if (i) { const v = A.n; A.quad(v - 4, v - 3, v - 1, v - 2); } } }
   }
-  grandGate(G); airfield(G);
+  airfield(G);
   const m = new T.Mesh(G.build(), M.bld); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); world.flat.push(m);
   if (A.ix.length) { const a = new T.Mesh(A.build(), M.walk); a.renderOrder = -7.5; a.receiveShadow = true; a.frustumCulled = false; scene.add(a); }
   flag(); fountains();
-}
-// the Citadel's south gate: two round towers and a high arch over the way in
-function grandGate(G) {
-  const x = 52, z = 148, a = Math.atan2(.5, .86), y = Math.min(ground(x - 7, z), ground(x + 7, z + 4), ground(x, z)) - .5, c = lin('#c39a63'), d = lin('#a97f4c'), J = (u, v) => [x + u * Math.cos(a) - v * Math.sin(a), z + u * Math.sin(a) + v * Math.cos(a)];
-  for (const s of [-1, 1]) { const [px, pz] = J(s * 8, 0), [qx, qz] = J(s * 5, 0); lathe(G, px, y, pz, [[2.9, 0], [2.6, 3], [2.5, 15, d], [3, 15.4, c], [3, 16.6], [2.4, 16.6], [2.4, 16]], c, 14); box(G, qx, y, qz, 1.5, 2, 13.5, a, c); }
-  const [mx, mz] = J(0, 0); box(G, mx, y + 9.5, mz, 5, 2, 5, a, c); for (const [u, h] of [[-3, 1.8], [3, 1.8], [-2.3, .9], [2.3, .9]]) { const [px, pz] = J(u, 0); box(G, px, y + 9.5 - h, pz, .6, 1.9, h, a, d); }
-  for (let i = -4; i <= 4; i++) { const [px, pz] = J(i * 1.1, 0); box(G, px, y + 14.5, pz, .32, 2, .9, a, c); }
 }
 // aircraft at the real gates of the airport, and its control tower
 function slab(G, P, y, h, c) { const v = G.n, n = P.length; for (const p of P) G.v({ p: [p[0], y + h, p[1]], n: UP, c, aB: [0, 0, 20, 0], aH: [-1] }); for (let i = 2; i < n; i++) G.tri(v, v + i, v + i - 1); for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, N = [(q[1] - p[1]) / l, 0, (p[0] - q[0]) / l], w = G.n; for (const [e, yy] of [[p, y + h], [q, y + h], [q, y], [p, y]]) G.v({ p: [e[0], yy, e[1]], n: N, c, aB: [0, 0, 20, 0], aH: [-1] }); G.quad(w, w + 1, w + 2, w + 3); } }

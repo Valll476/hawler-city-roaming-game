@@ -65,7 +65,7 @@ export function ground(x, z) {
 }
 function shelf() { // car parks and streets along the foot of the mound lie level: the slope is cut back beside them
   const c = city, B = MO + MN * MG, W = MN + 1, best = new Float32Array(W * W).fill(1e9), to = new Float32Array(W * W), flat = new Uint8Array(W * W), R = 9, cut = () => { for (let q = 0; q < W * W; q++) if (best[q] < R) { const t = Math.max(0, (best[q] - 3.6) / (R - 3.6)); mg[q] = to[q] + (mg[q] - to[q]) * t * t * (3 - 2 * t); } best.fill(1e9); };
-  for (const l of c.areasText.split('\n')) { if (!l.startsWith('14,') && !l.startsWith('15,')) continue;
+  for (const l of (c.areasText + '\n14,70 -1905 450 -80 20 45 -455 75|').split('\n')) { if (!l.startsWith('14,') && !l.startsWith('15,')) continue;
     const q = l.slice(3).split('|')[0].split(' '), P = []; let x = 0, y = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 2) { x += +q[i] / 10; y += +q[i + 1] / 10; P.push([x, -y]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, -y); z1 = Math.max(z1, -y); } if (x0 > B || x1 < MO || z0 > B || z1 < MO || x1 - x0 > 400 || z1 - z0 > 400) continue;
     let top = 0; for (const [a, b] of P) top = Math.max(top, ground(a, b)); if (top > 8) continue; // up on the Citadel itself
     for (let j = Math.max(0, Math.floor((z0 - R - MO) / MG)); j <= Math.min(MN, Math.ceil((z1 + R - MO) / MG)); j++) for (let i = Math.max(0, Math.floor((x0 - R - MO) / MG)); i <= Math.min(MN, Math.ceil((x1 + R - MO) / MG)); i++) {

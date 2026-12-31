@@ -42,6 +42,7 @@ for k, (x, z, *big) in dict(
     ea1=(68, -4679), ea2=(77, -4570), ea3=(211, -4775), ea4=(149, -4673), ea5=(150, -4581), ea6=(216, -4658), ea7=(207, -4704), ea8=(194, -4570), ea9=(220, -4574), eaa=(223, -4609), eab=(198, -4633), eac=(198, -4606), fa7=(-2196, 511, 1), fa8=(-2172, 495), fa9=(-2144, 487), faa=(-2138, 506), fab=(-2123, 524), fac=(-2102, 498), la4=(4558, 1117), la5=(4531, 1227)).items():
     g = at(x, z, *big); O['b'][k] = ring(g); O['hide'].append(mid(g))
 O['hide'].append(mid(at(-1396, -4831))) # the bell tower of Mar Elia
+O['hide'] += [[42.1, 184.2], [173.6, 259.8], [-886.4, 234.6]] # the tea house, a block behind the arcade, Haji Hussein mosque: built by hand
 # the little kiosks of Erbil Avenue: middle, turn, half sizes
 def turned(g):
     q = list(g.minimum_rotated_rectangle.exterior.coords); a, b, c = q[0], q[1], q[2]; l, m = math.dist(a, b), math.dist(b, c)
