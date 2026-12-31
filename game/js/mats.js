@@ -235,8 +235,8 @@ const LANDMARK = `
                 else if(m<1.5){ float z=fract((e.y*1.3+abs(fract(e.x)-.5)*1.7)/.78); o=li(abs(z-.5),.24,a/.78); if(i==0) bl=li(abs(z-.02),.07,a/.78)+li(abs(z-.98),.07,a/.78); }
                 else { o=max(li(e1,.1,w),li(abs(e2-.25),.08,w)); if(i==0) bl=li(e2,.07,w)*step(.3,e1); }
                 if(i==0) on=o; else hi=on-o; }
-              c*=mix(.80,1.20,on)*(1.+.42*hi*(1.-uNight)); c=mix(c,vec3(.05,.27,.42)*(.8+.5*h21(floor(vec2(u,y)/.2))),min(1.,bl)*.85); mir+=skyc(reflect(V,gN)*vec3(1.,.3,1.)+vec3(0.,.3,0.))*min(1.,bl)*.10;
-              float bd=step(t,.62); c=mix(c,vec3(.62,.44,.27)*(.85+.3*step(.5,fract(u/.42))),bd); c=mix(c,vec3(.05,.27,.40),bd*max(li(abs(t-.31),.11,fw.y)*step(.35,vn(vec2(u*4.5,b*3.))),0.)); c*=1.-.30*li(abs(t-.62),.035,a)+.20*li(abs(t-.56),.03,a); }
+              float bd=step(t,.62); bl*=1.-bd; hi*=1.-bd; c*=mix(.80,1.20,on)*(1.+.42*hi*(1.-uNight)); c=mix(c,vec3(.05,.27,.42)*(.8+.5*h21(floor(vec2(u,y)/.2))),min(1.,bl)*.85); mir+=skyc(reflect(V,gN)*vec3(1.,.3,1.)+vec3(0.,.3,0.))*min(1.,bl)*.05;
+              c=mix(c,vec3(.62,.44,.27)*(.85+.3*step(.5,fract(u/.42))),bd); c=mix(c,vec3(.05,.27,.40),bd*max(li(abs(t-.31),.11,fw.y)*step(.35,vn(vec2(u*4.5,b*3.))),0.)); c*=1.-.30*li(abs(t-.62),.035,a)+.20*li(abs(t-.56),.03,a); }
           } else if(k<13.5){ // glass that mirrors the sky and the city across the street, and shows lit rooms after dark
             float bw=1.5+sd*.6, fh2=3.4; vec2 cell=vec2(floor(u/bw),floor(y/fh2)), q=vec2(fract(u/bw)*bw,fract(y/fh2)*fh2), qe=min(q,vec2(bw,fh2)-q); float r=h21(cell+sd*50.), r3=h21(cell*vec2(.37,1.)+7.), far=smoothstep(.35,1.1,a), mu=max(li(qe.x,.045,fw.x),max(li(qe.y,.055,fw.y),li(abs(q.y-.80),.03,fw.y)));
             vec3 N=normalize(gN+(vec3(r,h21(cell+3.1),r3)-.5)*.036*(1.-far)), R=reflect(V,N); float gz=pow(1.-min(1.,abs(dot(V,gN))),3.), up=clamp(vW.y*.0085,0.,1.); R.y=R.y*.85+.40+.50*up; R=normalize(R);

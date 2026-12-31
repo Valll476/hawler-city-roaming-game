@@ -32,7 +32,7 @@ export class Kit extends Geo {
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (ny > .985 && l > 28 && (o === undefined || o === -1)) { const t = topKind(c, P[0][1], l / 2); if (t > 20) { const a = P[0], b = P[1], d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, e = (b[0] - a[0]) / d, f = (b[2] - a[2]) / d; o = { k: t, H: -1, uv: P.map(p => [(p[0] - a[0]) * e + (p[2] - a[2]) * f, (p[2] - a[2]) * e - (p[0] - a[0]) * f]) }; } }
     if (plain(o) && plant(c)) o = HEDGE;
     if (ny > .12 && ny < .97 && l > 16 && (o === undefined || o === -1) && c[0] > c[1] * 2.2 && c[1] > c[2] * 1.1 && c[0] < .8) return this.tiles(P, c); // a red slope is a tiled roof
-    const pane = o === GLOW && Math.abs(ny) < .3 && c[0] > .6 && c[1] < c[0] && c[2] < c[0] * .7 ? 33 : 20; // a warm lit window: dark glass by day
+    const pane = (o === GLOW || o === -2.05) && Math.abs(ny) < .3 && c[0] > .6 && c[1] < c[0] && c[2] < c[0] * .7 ? 33 : 20; // a warm lit window: dark glass by day
     const K = o && o.k !== undefined, v = this.n, q = Math.hypot(nx, nz) || 1, tx = nz / q, tz = -nx / q;
     for (let i = 0; i < n; i++) { const w = W[i]; if (K) this.put(w[0], w[1], w[2], nx, ny, nz, c, o.uv ? o.uv[i][0] : (w[0] - this.x) * tx + (w[2] - this.z) * tz + (o.u || 0), o.uv ? o.uv[i][1] : P[i][1] + (o.y || 0), o.k, o.s || 0, o.H); else this.put(w[0], w[1], w[2], nx, ny, nz, c, 0, 0, pane, 0, typeof o === 'number' ? o : -1); }
     for (let i = 2; i < n; i++) this.ix.push(v, v + i - 1, v + i); return this;
