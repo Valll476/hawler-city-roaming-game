@@ -3,7 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { ground } from './city.js';
 import { poolMat } from './mats.js';
 import { inst, propGeo, pbox, cyl, mats, poolGeo, clear } from './world.js';
-import { Kit, finish, C, PAL, mul, mix, TAU, GLASS, WATER, FALLS, GLOW, CHASE, FLOOD, SHOPS, curve, oval, jets, rnd } from './kit.js';
+import { Kit, finish, C, PAL, mul, mix, TAU, GLASS, WATER, FALLS, GLOW, CHASE, FLOOD, ROCK, SHOPS, curve, oval, jets, rnd } from './kit.js';
 
 export const PAINT = ['#d8342a', '#f2b51d', '#2d7fc4', '#2f9a57', '#f0efe9', '#d6417f', '#e2702b', '#7a3aa0'], W1 = [1, 1, 1], SKIN = C('#b98461'), WHITE = C('#f1efe8'), STEEL = C('#9ea6ab'), WOOD = C('#7a5534');
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
@@ -21,9 +21,9 @@ export function palm(k, u, y, v, h, seed = 1) { const r = rnd(seed), b = r() * T
 export function rock(k, x, z, a, b, h, seed = 1, c = C('#a58f70'), o = {}) {
   const r = rnd(seed), n = o.seg || 18, m = o.lev || 5, ph = [r() * 6, r() * 6, r() * 6], P = [], wob = t => 1 + .13 * Math.sin(t * 3 + ph[0]) + .09 * Math.sin(t * 5 + ph[1]) + .06 * Math.sin(t * 9 + ph[2]);
   for (let j = 0; j <= m * 2; j++) { const s = j >> 1, up = j & 1, f = Math.min(1, (s + up * .82) / m), R = Math.pow(1 - Math.pow(s / m, o.p || 1.7) * .86, 1) * (up ? .965 : 1) * (j === m * 2 ? .55 : 1); P.push(Array.from({ length: n }, (_, i) => { const t = -i / n * TAU, w = R * wob(t) * (1 + (r() - .5) * .12); return [x + Math.cos(t) * a * w, h * f * (j ? 1 + (r() - .5) * .22 : 1) - (j ? 0 : .4), z + Math.sin(t) * b * w]; })); }
-  const shade = (A, B, D) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2], ny = uz * vx - ux * vz, l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1; k.face([A, B, D], mul(mix(c, o.top || mul(c, 1.25), Math.max(0, ny / l)), .82 + r() * .32)); };
+  const T = [], shade = (A, B, D) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2], ny = uz * vx - ux * vz, l = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1; T.push([A, B, D, mul(mix(c, o.top || mul(c, 1.25), Math.max(0, ny / l)), .86 + r() * .24)]); };
   for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < n; i++) { const e = (i + 1) % n, A = P[j + 1][i], B = P[j][i], D = P[j][e], E = P[j + 1][e]; if (o.skip && o.skip((A[0] + D[0]) / 2, (A[1] + D[1]) / 2, (A[2] + D[2]) / 2)) continue; if (r() < .5) { shade(A, B, D); shade(A, D, E); } else { shade(A, B, E); shade(B, D, E); } }
-  const L = P[P.length - 1], t = [x, h * (1 + r() * .12), z]; for (let i = 0; i < n; i++) shade(t, L[i], L[(i + 1) % n]); return k;
+  const L = P[P.length - 1], t = [x, h * (1 + r() * .12), z]; for (let i = 0; i < n; i++) shade(t, L[i], L[(i + 1) % n]); return k.skin(T, o.soft ?? .6);
 }
 // a sheet of falling water: top left, top right, height, how far it is thrown out
 export function falls(k, p, q, y0, y1, out = .8, c = C('#8fd0e2')) { const n = 6, L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / L, nz = (q[0] - p[0]) / L, P = f => [y1 - (y1 - y0) * f * f, out * f]; for (let i = 0; i < n; i++) { const [a, d] = P(i / n), [b, e] = P((i + 1) / n); k.face([[p[0] + nx * d, a, p[1] + nz * d], [p[0] + nx * e, b, p[1] + nz * e], [q[0] + nx * e, b, q[1] + nz * e], [q[0] + nx * d, a, q[1] + nz * d]], c, { k: FALLS, s: .3, H: 400, uv: [[0, a], [0, b], [L, b], [L, a]] }); } return k; }

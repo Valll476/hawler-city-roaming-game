@@ -1,15 +1,21 @@
 // Drawing tools for the landmarks: flat faces, outlines, arches, turned shapes, tubes along a path, signs, fountains.
 // Everything is written in the metres of a local frame: u to the right, y up, v towards you; at(x, y, z, turn) sets the frame down in the city.
 import * as T from '../lib/three.module.min.js';
-import { Geo, lin, rnd, mats, world, propGeo, pbox } from './world.js';
+import { Geo, lin, rnd, mats, world, propGeo, pbox, outlineN } from './world.js';
 import { signMat, jetMat, lowDetail } from './mats.js';
 
 export const TAU = 6.283185307, BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
 export const C = lin, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 // wall and roof patterns, see mats.js
-export const BRICK = 11, ORNATE = 12, GLASS = 13, STONE = 14, VAULT = 15, FLATS = 16, PANELS = 17, SEATS = 18, TILED = 19, LIT = 20, SHOPS = 2, WATER = 21, FALLS = 22, LAWN = 23, FLOOD = { k: 20, s: 0, H: 400 };
+export const BRICK = 11, ORNATE = 12, GLASS = 13, STONE = 14, VAULT = 15, FLATS = 16, PANELS = 17, SEATS = 18, TILED = 19, LIT = 20, SHOPS = 2, WATER = 21, FALLS = 22, LAWN = 23, ROCK = { k: 29, H: -1 }, SHEETS = { k: 26, H: -1 }, FLOOD = { k: 20, s: 0, H: 400 };
 export const GLOW = -2, CHASE = -3;
 export const PAL = { brick: C('#c9a06c'), brickD: C('#a87f50'), pale: C('#dccaa4'), stone: C('#d8ccb2'), white: C('#eeeae0'), dark: C('#2a2623'), gold: C('#d0a03a'), turq: C('#2b8d96'), steel: C('#a9afb3'), roof: C('#8d7f6c'), warm: [1, .62, .25], red: C('#c1272d'), green: C('#4c7a3a'), water: C('#4aa7bf'), bronze: C('#5a4630'), path: C('#c9b592') };
+
+// what a plain flat top is made of when nobody says: grass, paving near the ground, slabs or sheets on a roof; 20 leaves it plain
+function topKind(c, y, area) { if (area < 14) return 20; const hi = Math.max(...c), lo = Math.min(...c), sat = (hi - lo) / (hi || 1); if (hi > .95 && lo > .95) return 20; if (c[1] > c[0] * 1.04 && c[1] > c[2] * 1.5) return y < 1.2 ? 27 : 20; if (sat > (y < 1.2 ? .595 : .665) || hi < .17) return 20; return y < 1.2 ? 24 : sat > .2 ? 25 : 26; }
+
+// plants are known by their colour: 31 a crown with a ragged rim, 32 a clipped hedge
+const LEAFY = { k: 31, H: -1 }, HEDGE = { k: 32, H: -1 }, plain = o => o === undefined || o === -1 || o === 0, plant = c => c[1] > c[0] * 1.15 && c[1] > c[2] * 1.7 && c[0] > c[1] * .22 && c[1] < .5;
 
 export class Kit extends Geo {
   constructor(lit = 0) { super(BS); this.lit = lit; this.at(0, 0, 0); this.S = new Geo({ p: 3, n: 3, uv: 2 }); }
@@ -17,15 +23,26 @@ export class Kit extends Geo {
   W(u, y, v) { return [this.x + u * this.co - v * this.si, this.y + y, this.z + u * this.si + v * this.co]; }
   put(x, y, z, nx, ny, nz, c, u, h, k, s, H) {
     this.need(1); const i = this.n++, A = this.a, j = i * 3, q = i * 4; A.p[j] = x; A.p[j + 1] = y; A.p[j + 2] = z; A.n[j] = nx; A.n[j + 1] = ny; A.n[j + 2] = nz; A.c[j] = c[0]; A.c[j + 1] = c[1]; A.c[j + 2] = c[2];
-    A.aB[q] = u; A.aB[q + 1] = h; if (!H) H = -1; A.aB[q + 2] = k; A.aB[q + 3] = H === -1 ? this.lit : s; A.aH[i] = H; return i;
+    A.aB[q] = u; A.aB[q + 1] = h; if (!H) H = -1; A.aB[q + 2] = k; A.aB[q + 3] = H === -1 ? this.lit : Math.round(s * 251) / 251; A.aH[i] = H; return i; // whole steps, so that rounding in the shader cannot flicker
   }
   // one flat face, three or more corners, counter-clockwise from outside.  o: nothing = plain, a number = glow flag, or {k pattern, s seed, H height, y offset, uv}
   face(P, c, o) {
     const n = P.length, W = P.map(p => this.W(p[0], p[1], p[2])), O = W[0]; let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < n; i++) { const a = W[i], b = W[(i + 1) % n], ax = a[0] - O[0], ay = a[1] - O[1], az = a[2] - O[2], bx = b[0] - O[0], by = b[1] - O[1], bz = b[2] - O[2]; nx += (ay - by) * (az + bz); ny += (az - bz) * (ax + bx); nz += (ax - bx) * (ay + by); }
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const K = o && o.k !== undefined, v = this.n, q = Math.hypot(nx, nz) || 1, tx = nz / q, tz = -nx / q;
-    for (let i = 0; i < n; i++) { const w = W[i]; if (K) this.put(w[0], w[1], w[2], nx, ny, nz, c, o.uv ? o.uv[i][0] : (w[0] - this.x) * tx + (w[2] - this.z) * tz + (o.u || 0), o.uv ? o.uv[i][1] : P[i][1] + (o.y || 0), o.k, o.s || 0, o.H); else this.put(w[0], w[1], w[2], nx, ny, nz, c, 0, 0, 20, 0, typeof o === 'number' ? o : -1); }
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (ny > .985 && l > 28 && (o === undefined || o === -1)) { const t = topKind(c, P[0][1], l / 2); if (t > 20) { const a = P[0], b = P[1], d = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, e = (b[0] - a[0]) / d, f = (b[2] - a[2]) / d; o = { k: t, H: -1, uv: P.map(p => [(p[0] - a[0]) * e + (p[2] - a[2]) * f, (p[2] - a[2]) * e - (p[0] - a[0]) * f]) }; } }
+    if (plain(o) && plant(c)) o = HEDGE;
+    if (ny > .12 && ny < .97 && l > 16 && (o === undefined || o === -1) && c[0] > c[1] * 2.2 && c[1] > c[2] * 1.1 && c[0] < .8) return this.tiles(P, c); // a red slope is a tiled roof
+    const pane = o === GLOW && Math.abs(ny) < .3 && c[0] > .6 && c[1] < c[0] && c[2] < c[0] * .7 ? 33 : 20; // a warm lit window: dark glass by day
+    const K = o && o.k !== undefined, v = this.n, q = Math.hypot(nx, nz) || 1, tx = nz / q, tz = -nx / q;
+    for (let i = 0; i < n; i++) { const w = W[i]; if (K) this.put(w[0], w[1], w[2], nx, ny, nz, c, o.uv ? o.uv[i][0] : (w[0] - this.x) * tx + (w[2] - this.z) * tz + (o.u || 0), o.uv ? o.uv[i][1] : P[i][1] + (o.y || 0), o.k, o.s || 0, o.H); else this.put(w[0], w[1], w[2], nx, ny, nz, c, 0, 0, pane, 0, typeof o === 'number' ? o : -1); }
     for (let i = 2; i < n; i++) this.ix.push(v, v + i - 1, v + i); return this;
+  }
+  // one slope of a tiled roof: rows of clay tiles down from the highest corner
+  tiles(P, c) { const [a, b, d] = P, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], h = Math.hypot(n[0], n[2]), si = h / (Math.hypot(...n) || 1); if (si < .05) return this.face(P, c, FLOOD); const tx = n[2] / h, tz = -n[0] / h, top = Math.max(...P.map(p => p[1])); return this.face(P, c, { k: 28, H: -1, uv: P.map(p => [p[0] * tx + p[2] * tz, (top - p[1]) / si]) }); }
+  // a skin of triangles [A, B, D, colour, colour at B, at D] over shared points; soft 0 leaves every facet, 1 rounds them all
+  skin(L, soft = 1, o = ROCK) {
+    const N = new Map(), F = L.map(([A, B, D]) => { const a = this.W(...A), b = this.W(...B), d = this.W(...D), x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], p = d[0] - a[0], q = d[1] - a[1], r = d[2] - a[2], n = [y * r - z * q, z * p - x * r, x * q - y * p]; for (const P of [A, B, D]) { const m = N.get(P); if (m) for (let i = 0; i < 3; i++) m[i] += n[i]; else N.set(P, [...n]); } const l = Math.hypot(...n) || 1; return [[a, b, d], n.map(v => v / l)]; });
+    for (const m of N.values()) { const l = Math.hypot(...m) || 1; m[0] /= l; m[1] /= l; m[2] /= l; } L.forEach((t, i) => { const v = this.n, [W, n] = F[i]; for (let j = 0; j < 3; j++) { const m = N.get(t[j]), x = n[0] + (m[0] - n[0]) * soft, y = n[1] + (m[1] - n[1]) * soft, z = n[2] + (m[2] - n[2]) * soft, l = Math.hypot(x, y, z) || 1; this.put(...W[j], x / l, y / l, z / l, t[3 + j] || t[3], 0, 0, o.k, o.s || 0, o.H); } this.ix.push(v, v + 1, v + 2); }); return this;
   }
   // a box: centre u, v, foot y, half sizes a, b, height h, own turn r.  o as for face; the lid is plain unless o.top says otherwise
   box(u, y, v, a, b, h, c, r = 0, o, under) {
@@ -35,7 +52,8 @@ export class Kit extends Geo {
   }
   // a flat top over any outline
   lid(R, y, c, o) {
-    const K = o && o.k !== undefined, v = this.n, S = []; for (const p of R) { const w = this.W(p[0], y, p[1]); this.put(w[0], w[1], w[2], 0, 1, 0, c, K ? p[0] : 0, K ? p[1] : 0, K ? o.k : 20, K ? o.s || 0 : 0, K ? o.H : typeof o === 'number' ? o : -1); S.push(new T.Vector2(p[0], -p[1])); }
+    let A = 0, m = 0, e = 1, f = 0, X = 0, Z = 0; if (o === undefined || o === -1) { for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); A += p[0] * q[1] - q[0] * p[1]; if (d > m) { m = d; e = (q[0] - p[0]) / d; f = (q[1] - p[1]) / d; [X, Z] = p; } } const t = topKind(c, y, Math.abs(A) / 2); if (t > 20) o = { k: t, H: -1 }; else { X = Z = f = 0; e = 1; } } // laid along the longest side
+    const K = o && o.k !== undefined, v = this.n, S = []; for (const p of R) { const w = this.W(p[0], y, p[1]); this.put(w[0], w[1], w[2], 0, 1, 0, c, K ? (p[0] - X) * e + (p[1] - Z) * f : 0, K ? (p[1] - Z) * e - (p[0] - X) * f : 0, K ? o.k : 20, K ? o.s || 0 : 0, K ? o.H : typeof o === 'number' ? o : -1); S.push(new T.Vector2(p[0], -p[1])); }
     for (const t of T.ShapeUtils.triangulateShape(S, [])) this.ix.push(v + t[0], v + t[1], v + t[2]); return this;
   }
   // walls along an outline, with a whole number of bays on every side
@@ -51,10 +69,10 @@ export class Kit extends Geo {
   ribs(R, gap, y0, y1, a, b, c, o) { const n = R.length; for (let i = 0; i < n; i++) { const p = R[i], q = R[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < gap * .6) continue; const m = Math.max(1, Math.round(l / gap)), t = Math.atan2(q[1] - p[1], q[0] - p[0]), nx = -Math.sin(t) * b * .5, nz = Math.cos(t) * b * .5; for (let j = 0; j <= m; j++) this.box(p[0] + (q[0] - p[0]) * j / m + nx, y0, p[1] + (q[1] - p[1]) * j / m + nz, a, b, y1 - y0, c, t, o); } return this; }
   // turned on a lathe about an upright axis: prof = [radius, height, colour?] from bottom to top.  o.per: how many metres of pattern go round
   turn(u, y, v, prof, c, seg = 14, o, a0 = 0, a1 = TAU) {
-    const K = o && o.k !== undefined, F = K ? o.H : typeof o === 'number' ? o : -1, O = this.W(u, y, v); a0 += this.r; a1 += this.r;
+    if (plain(o) && plant(c)) o = LEAFY; const K = o && o.k !== undefined, F = K ? o.H : typeof o === 'number' ? o : -1, O = this.W(u, y, v); a0 += this.r; a1 += this.r; const Q = outlineN(prof);
     for (let j = 0; j < prof.length - 1; j++) {
-      const [r0, h0] = prof[j], [r1, h1] = prof[j + 1], ny = r0 - r1, nl = Math.hypot(ny, h1 - h0) || 1, cc = prof[j][2] || c, b = this.n, per = K ? o.per || TAU * Math.max(r0, r1) : 0;
-      for (let i = 0; i <= seg; i++) { const t = i / seg, a = a0 + (a1 - a0) * t, cs = Math.cos(a), sn = Math.sin(a), nx = cs * (h1 - h0) / nl, nz = sn * (h1 - h0) / nl; for (const [r, h] of [prof[j], prof[j + 1]]) this.put(O[0] + cs * r, O[1] + h, O[2] + sn * r, nx, ny / nl, nz, cc, t * per, K ? (o.v ? o.v(h) : h + (o.y || 0)) : 0, K ? o.k : 20, K ? o.s || 0 : 0, F); if (i) { const k = b + i * 2; this.quad(k - 2, k - 1, k + 1, k); } }
+      const r0 = prof[j][0], r1 = prof[j + 1][0], cc = prof[j][2] || c, b = this.n, per = K ? o.per || TAU * Math.max(r0, r1) : 0;
+      for (let i = 0; i <= seg; i++) { const t = i / seg, a = a0 + (a1 - a0) * t, cs = Math.cos(a), sn = Math.sin(a); for (let e = 0; e < 2; e++) { const [r, h] = prof[j + e], [N, ny] = Q[j][e]; this.put(O[0] + cs * r, O[1] + h, O[2] + sn * r, cs * N, ny, sn * N, cc, t * per, K ? (o.v ? o.v(h) : h + (o.y || 0)) : 0, K ? o.k : 20, K ? o.s || 0 : 0, F); } if (i) { const k = b + i * 2; this.quad(k - 2, k - 1, k + 1, k); } }
     } return this;
   }
   // a dome with smooth light, pointed a little if tip > 0;  pattern TILED runs 0 at the rim to 1 at the crown
@@ -109,7 +127,7 @@ export class Kit extends Geo {
     } return this;
   }
   // rounded lump, for rocks, bodies, bushes
-  ball(u, y, v, a, h, b, c, o, seg = 10) { const n = 6, k0 = this.n, O = this.W(u, y, v); for (let j = 0; j <= n; j++) { const e = -Math.PI / 2 + Math.PI * j / n; for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, x = Math.cos(e) * Math.cos(t), yy = Math.sin(e), z = Math.cos(e) * Math.sin(t), nx = x / a, ny = yy / h, nz = z / b, l = Math.hypot(nx, ny, nz) || 1; this.put(O[0] + (x * a) * this.co - (z * b) * this.si, O[1] + yy * h, O[2] + (x * a) * this.si + (z * b) * this.co, (nx * this.co - nz * this.si) / l, ny / l, (nx * this.si + nz * this.co) / l, c, 0, 0, 20, 0, typeof o === 'number' ? o : -1); if (i && j) { const w = k0 + j * (seg + 1) + i, d = w - seg - 1; this.quad(d - 1, w - 1, w, d); } } } return this; }
+  ball(u, y, v, a, h, b, c, o, seg = 10) { const G = plain(o) && plant(c), n = 6, k0 = this.n, O = this.W(u, y, v); for (let j = 0; j <= n; j++) { const e = -Math.PI / 2 + Math.PI * j / n; for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, x = Math.cos(e) * Math.cos(t), yy = Math.sin(e), z = Math.cos(e) * Math.sin(t), nx = x / a, ny = yy / h, nz = z / b, l = Math.hypot(nx, ny, nz) || 1; this.put(O[0] + (x * a) * this.co - (z * b) * this.si, O[1] + yy * h, O[2] + (x * a) * this.si + (z * b) * this.co, (nx * this.co - nz * this.si) / l, ny / l, (nx * this.si + nz * this.co) / l, c, 0, 0, G ? 31 : 20, 0, typeof o === 'number' ? o : -1); if (i && j) { const w = k0 + j * (seg + 1) + i, d = w - seg - 1; this.quad(d - 1, w - 1, w, d); } } } return this; }
   // bend, lean or stretch everything written since vertex i0: f(p) changes [x, y, z] in place
   warp(i0, f) { const A = this.a.p, p = [0, 0, 0]; for (let i = i0; i < this.n; i++) { p[0] = A[i * 3]; p[1] = A[i * 3 + 1]; p[2] = A[i * 3 + 2]; f(p); A[i * 3] = p[0]; A[i * 3 + 1] = p[1]; A[i * 3 + 2] = p[2]; } return this; }
   // a sign from the painted sheet, centred at u, y, v, facing local direction a (0 = towards you), w metres wide;  tilt leans it back
