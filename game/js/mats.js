@@ -4,7 +4,7 @@ import * as T from '../lib/three.module.min.js';
 const noise = () => { const n = 256, d = new Uint8Array(n * n); let a = 20241; for (let i = 0; i < d.length; i++) { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; d[i] = t >>> 17; } const x = new T.DataTexture(d, n, n, T.RedFormat); x.wrapS = x.wrapT = T.RepeatWrapping; x.magFilter = x.minFilter = T.LinearFilter; x.needsUpdate = true; return x; };
 export const U = {
   uNo: { value: noise() },
-  uTime: { value: 0 }, uNight: { value: 0 }, uCar: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uCut: { value: 1 }, uWarm: { value: 0 }, uSun: { value: new T.Vector3(-.5, .8, .4) }, uFar: { value: 0 }, uEdge: { value: new T.Vector4(-1e9, -1e9, 1e9, 1e9) }, // how open the view is once the city lies behind you; where the flat ground stops
+  uTime: { value: 0 }, uWind: { value: 1 }, uNight: { value: 0 }, uCar: { value: new T.Vector3() }, uCam: { value: new T.Vector3() }, uCut: { value: 1 }, uWarm: { value: 0 }, uSun: { value: new T.Vector3(-.5, .8, .4) }, uFar: { value: 0 }, uEdge: { value: new T.Vector4(-1e9, -1e9, 1e9, 1e9) }, // how open the view is once the city lies behind you; where the flat ground stops
   uSkyA: { value: new T.Color(.5, .6, .65) }, uSkyB: { value: new T.Color(.1, .25, .5) }, uGlow: { value: new T.Color(0, 0, 0) }, // the sky at the horizon, overhead, and round the sun
   uWx: { value: new T.Vector4() }, uCap: { value: 0 } // the weather: how wet, how snowed in, how dusty, how overcast; and whether the mountains wear their winter snow
 };
@@ -23,6 +23,11 @@ float cloud(vec2 p){float n=vn(p*.0062+uTime*vec2(.021,.013))*.68+vn(p*.019-uTim
 float snowAt(vec3 w){return max(uWx.y,uCap>0.?uCap*smoothstep(930.,1240.,w.y+vn(w.xz*.006)*190.):0.);} // everywhere when it snows, on the tops all winter
 const vec3 SNOW=vec3(.80,.845,.90);
 vec3 white(vec3 c,vec3 w,float up,float hold){ float s=snowAt(w); if(s<.004) return c; float n=fb(w.xz*.16)*.55+vn(w.xz*1.9)*.45; return mix(c,SNOW*(.93+.10*n),smoothstep(0.,.34,s*1.24-n*.86)*smoothstep(.45,.80,up)*hold); }
+`;
+// a bush in bloom: flower heads of colour c between green leaves
+const BLOOM = `
+vec3 bloom(vec3 c,vec3 o,vec3 n,float a){ n=abs(n); vec2 q=(n.y>.55?o.xz:n.x>n.z?o.zy:o.xy)/.145; vec3 g=vec3(.085,.165,.035)*(.45+1.1*vn(q*1.7)); float near=1.-smoothstep(.035,.11,a); vec3 far=mix(g,c,.18+.62*vn(q*.45)); if(near<=0.) return far;
+  vec2 i=floor(q), f=fract(q)-.5; float h=h21(i); f-=(vec2(h,fract(h*7.7))-.5)*.3; float d=length(f), t=atan(f.y,f.x), r=.43*(.72+.28*abs(cos(t*2.5+h*9.)))*(.75+.35*fract(h*3.3)), on=step(.26,h)*(1.-smoothstep(r-.05,r,d)); vec3 p=c*(.72+.55*smoothstep(.05,.4,d)+.2*(fract(h*17.)-.5)); p=mix(p,vec3(.75,.50,.06),1.-smoothstep(.06,.10,d)); return mix(far,mix(g,p,on),near); }
 `;
 // what a pane of glass or a ripple of water sees when it looks along r
 const RAIN = `
@@ -84,11 +89,13 @@ vec3 wild(vec3 c,vec2 p,float dry){ float fw=fwidth(p.x)+fwidth(p.y), fd=1.-smoo
   return c; }
 vec3 turf(vec3 c,vec2 p,float wildness){ { float l=vn(p*.027+7.)*.5+vn(p*.10+19.)*.35+vn(p*.33+4.)*.15; c=mix(c,c*vec3(1.30,1.12,.74),smoothstep(.50,.74,l)*.60*wildness); c=mix(c,c*vec3(.70,.84,.70),smoothstep(.48,.26,l)*.70); } // dry and lush stretches
   float fw=fwidth(p.x)+fwidth(p.y), fd=1.-smoothstep(.12,.42,fw), f2=1.-smoothstep(.03,.12,fw); if(fd<=0.) return c;
-  float m=vn(p*.9)*.5+vn(p*2.9+3.)*.5; c*=1.+(m-.5)*.62*fd; c=mix(c,c*vec3(1.16,1.05,.62),smoothstep(.56,.8,vn(p*.5+21.))*.5*fd);
+  float m=vn(p*.9)*.5+vn(p*2.9+3.)*.5; c*=1.+(m-.5)*.50*fd; c=mix(c,c*vec3(1.16,1.05,.62),smoothstep(.56,.8,vn(p*.5+21.))*.5*fd);
 #ifndef LOW
-  if(f2>0.) c*=1.+(vn(vec2(dot(p,vec2(.8,.6))*13.,dot(p,vec2(-.6,.8))*3.))-.5)*.4*f2; // blades
+  if(f2>0.){ float f3=1.-smoothstep(.012,.055,fw), t=vn(p*7.3)*.55+vn(p*15.1+5.)*.45; c*=1.+(t-.5)*.85*f2; // tufts, and the blades in them
+    if(f3>0.){ float a=vn(p*1.7)*5., b=vn(vec2(p.x*cos(a)+p.y*sin(a),(p.y*cos(a)-p.x*sin(a))*.16)*46.); c*=1.+(b-.45)*.95*f3; c=mix(c,vec3(.42,.52,.15),smoothstep(.72,.95,b)*.45*f3); }
+    vec2 q=p*1.9, i=floor(q), r=fract(q)-.5; float h=h21(i+53.), y=h*6.283; r-=(vec2(fract(h*7.1),fract(h*13.7))-.5)*.6; r=vec2(r.x*cos(y)+r.y*sin(y),r.y*cos(y)-r.x*sin(y)); c=mix(c,mix(vec3(.50,.30,.07),vec3(.62,.47,.13),fract(h*31.))*(.8+.4*step(0.,r.y)),(1.-smoothstep(.8,1.,length(r*vec2(9.,19.))))*step(fract(h*91.),.02+.30*smoothstep(.50,.72,vn(p*.085+13.)))*f2); } // fallen leaves
 #endif
-  { vec2 q=p*.8, i=floor(q), r=fract(q)-.5; float a=h21(i+2.), b=h21(i+71.), pa=smoothstep(.48,.72,vn(p*.11+5.)); r-=(vec2(b,fract(b*5.77))-.5)*.7; float on=step(a,(.05+.5*pa)*wildness), d=length(r), k=fract(b*23.); vec3 w=k<.4?vec3(.93,.92,.86):k<.75?vec3(.95,.76,.16):vec3(.82,.16,.10); c*=1.-.3*on*fd*(1.-smoothstep(.06,.15,length(r-SH*.06))); c=mix(c,d<.03?vec3(.85,.62,.1):w,on*fd*(1.-smoothstep(.06,.09,d))); } // daisies and poppies
+  if(fd>0.){ vec2 q=p*.8, i=floor(q), r=fract(q)-.5; float a=h21(i+2.), b=h21(i+71.), pa=smoothstep(.48,.72,vn(p*.11+5.)); r-=(vec2(b,fract(b*5.77))-.5)*.7; float on=step(a,(.05+.5*pa)*wildness), d=length(r), k=fract(b*23.), R=.082*(.70+.30*abs(cos(atan(r.y,r.x)*2.5+b*9.))); vec3 w=k<.4?vec3(.93,.92,.86):k<.75?vec3(.95,.76,.16):vec3(.82,.16,.10); c*=1.-.35*on*fd*(1.-smoothstep(.05,.15,length(r-SH*.06))); c=mix(c,d<.024?(k<.75?vec3(.85,.58,.08):vec3(.05,.03,.03)):w*(.75+3.4*d),on*fd*(1.-smoothstep(R-.012,R,d))); } // daisies and poppies
   return c; }
 `;
 export function groundMat(areas) {
@@ -200,6 +207,7 @@ float hole(inout vec3 c,vec2 q,float ww,float s0,float s1,float arc,float dep,ve
 float ash(inout vec3 c,vec2 p,vec2 b,float j,float v,float sd){ // blocks laid in courses; gives back the tint of the block
   float rw=floor(p.y/b.y), bx=p.x/b.x+.5*mod(rw,2.), h=h21(vec2(floor(bx),rw)+sd*9.), fd=1.-smoothstep(b.y*.12,b.y*.6,gA); vec2 q=vec2(fract(bx)*b.x,fract(p.y/b.y)*b.y); c*=1.+(h-.5)*v*(.25+.75*fd);
   c*=1.-.34*max(li(min(q.x,b.x-q.x),j,gA),li(min(q.y,b.y-q.y),j,gA)); c*=1.+.13*li(abs(b.y-q.y-j*2.4),j*1.1,gA)*fd; return h; }
+${BLOOM}
 // the flat parts of the landmarks: 24 paving, 25 roof slabs, 26 roof sheets, 27 grass, 28 roof tiles
 void top_(inout vec3 c,float k,vec2 p,float n,float g){
   float a=gA, fd=1.-smoothstep(.06,.30,a);
@@ -303,7 +311,7 @@ export function buildMat() {
           else if(m<.80){ float r2=floor(p.y), sx=fract(p.y), jo=h21(vec2(r2,sd*13.))*9.; c=vec3(.60,.61,.60)*(.86+.12*h21(vec2(r2,floor((p.x+jo)/9.)))); float wr=vn(vec2(p.x*2.3,p.y*7.))*.6+vn(p*9.)*.4; c*=1.+(wr-.5)*.26*fd; c=mix(c,vec3(.17,.165,.16),max(li(min(sx,1.-sx),.03,a),li(abs(fract((p.x+jo)/9.)-.5)*9.,.03,a))*.75); vec3 V=normalize(vW-uCam); mir+=uSkyA*.05+vec3(1.,.95,.86)*pow(max(0.,dot(normalize(uSun-V),normalize(vec3((wr-.5)*.5,1.,(g-.5)*.5)))),40.)*.45*(1.-uNight)*(1.-uWx.w); } // silver sheets against the rain
           else { c*=.93+.16*n; c*=1.-.30*fd*smoothstep(.03,.0,abs(vn(p*.55+sd*9.)-.5)+abs(vn(p*2.1)-.5)*.3); c=mix(c,c*1.18+.02,step(.72,h21(floor(p/3.7)+sd*8.))*.55); } // smoothed cement, cracked and mended
           c*=1.-.26*st; c=mix(c,vec3(.52,.43,.31),smoothstep(.5,.8,n)*.32); }
-        else if(vH>-1.5&&k>33.5){ float x=vB.x,y=vB.y,a=gA,f1=1.-smoothstep(.03,.16,a); // tanks and cooling machines on the roofs
+        else if(vH>-1.5&&k>36.5) c=bloom(c,vW,gQ,gA); else if(vH>-1.5&&k>33.5){ float x=vB.x,y=vB.y,a=gA,f1=1.-smoothstep(.03,.16,a); // tanks and cooling machines on the roofs
           if(k<34.5){ if(abs(gN.y)<.6){ float r=abs(fract(y/.26)-.5)*.26; c*=1.-.34*f1*smoothstep(.045,.0,r)+.14*f1*smoothstep(.09,.13,r); c*=1.-.20*smoothstep(.5,.85,vn(vec2(x*5.,y*.5)+vW.xz*.2)); } c=mix(c,c*vec3(.62,.55,.48),smoothstep(.55,.85,vn(vW.xz*.9+vW.y))*.35); }
           else if(k<35.5){ c*=1.-.42*f1*step(.45,fract(y*9.5))*step(.14,y); c*=1.-.35*li(abs(fract(x/1.1)-.5)*1.1,.02,a); c*=.92+.14*n; }
           else { vec2 q=vec2((fract(x/1.0+.5)-.5)*1.0,y); float d=length(q),t=atan(q.y,q.x); c*=1.-.72*(1.-smoothstep(.29,.29+a,d)); c+=.10*f1*step(d,.28)*smoothstep(.1,.5,sin(t*5.+d*6.))+.16*(1.-smoothstep(.05,.05+a,d)); c*=1.-.3*li(abs(d-.32),.015,a); } }
@@ -366,23 +374,53 @@ export function buildMat() {
         if(k<14.5||(k>15.5&&k<17.5)||(k>19.5&&k<20.5)){ c*=mix(.62,1.,smoothstep(0.,2.6,y)); if(y>H-.25) c*=1.12; }
       }
       diffuseColor.rgb=c;`,
-    fEmit: `totalEmissiveRadiance+=mir+glowC*glowW*uNight*.72; if(vH>0.&&(abs(vB.z-7.)<.5||abs(vB.z-4.)<.5||abs(vB.z-11.5)<1.||abs(vB.z-14.)<.5||abs(vB.z-20.)<.5)) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.62,.28)*uNight*1.5*exp(-vB.y*(vB.z<10.5?.28:vB.z<11.5?.13:.05))*(1.-glowW); if(abs(vB.z-23.)<.5||abs(vB.z-18.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.94,1.,1.02)*uNight*(vB.z>20.?1.05:.62); if(vH<-.5&&vH>-1.5&&(abs(vB.z-20.)<.5||vB.z>23.5&&vB.z<33.5)) totalEmissiveRadiance+=diffuseColor.rgb*uNight*vB.w*(vB.z>24.5?.45:1.); if(abs(vB.z-19.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.55)*uNight*.55; if(vH<-1.9) totalEmissiveRadiance+=vColor.rgb*uNight*(vH<-2.9?.25+1.7*step(.5,fract(uTime*.8+dot(vW,vec3(.11,.17,.13)))):1.4);`
+    fEmit: `totalEmissiveRadiance+=mir+glowC*glowW*uNight*.72; if(vH>0.&&(abs(vB.z-7.)<.5||abs(vB.z-4.)<.5||abs(vB.z-11.5)<1.||abs(vB.z-14.)<.5||abs(vB.z-20.)<.5)) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.62,.28)*uNight*1.5*exp(-vB.y*(vB.z<10.5?.28:vB.z<11.5?.13:.05))*(1.-glowW); if(abs(vB.z-23.)<.5||abs(vB.z-18.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.94,1.,1.02)*uNight*(vB.z>20.?1.05:.62); if(vH<-.5&&vH>-1.5&&(abs(vB.z-20.)<.5||(vB.z>23.5&&vB.z<33.5||vB.z>36.5))) totalEmissiveRadiance+=diffuseColor.rgb*uNight*vB.w*(vB.z>24.5?.45:1.); if(abs(vB.z-19.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.80,.55)*uNight*.55; if(vH<-1.9) totalEmissiveRadiance+=vColor.rgb*uNight*(vH<-2.9?.25+1.7*step(.5,fract(uTime*.8+dot(vW,vec3(.11,.17,.13)))):1.4);`
   }, 'bld');
 }
 
 // crowns made of leaves: ragged at the rim, dark between, bright at the tips
 const V3 = 'float v3(vec3 p){float i=floor(p.y),f=p.y-i;f=f*f*(3.-2.*f);return mix(vn(p.xz+i*37.3),vn(p.xz+(i+1.)*37.3),f);}\n';
-const LEAF = `if(vP>.5&&vP<1.5){ vec3 o=vO.xyz+vec3(vO.w,0.,0.); float fw=max(max(fwidth(o.x),fwidth(o.y)),fwidth(o.z)), f1=1.-smoothstep(.05,.16,fw), l=v3(o*3.1),
+// where the wind and its own habit push a tree's crown; the shadow does the same
+const SWAY = `
+uniform float uTime,uWind;
+float seedOf(mat4 m){ return fract(m[3].x*.7+m[3].z*.3)*40.; }
+vec3 sway(vec3 p,float P,float s){ vec3 d=vec3(0.); if(P>.5&&P<1.5||P>9.5&&P<11.5) d+=smoothstep(1.3,3.,p.y)*.30*vec3(sin(p.y*1.1+s*1.7),.7*sin(p.x*1.4+s*2.3),sin(p.z*1.2+s*3.1)); float w=min(p.y*p.y,70.)*.0016*uWind; d.xz+=w*vec2(sin(uTime*1.1+s),cos(uTime*.9+s*1.3)); if(P>9.5&&P<11.5) d+=.022*uWind*sin(uTime*3.1+s+p.yzx*4.); return d; }
+`;
+// aP: 0 bark, 1 the inside of a crown, 10 a spray of leaves, 11 of needles (aC = u, v, which), 13 a cypress, 14 a bush in bloom, 15 a street tree's bark, now and then limed white at the foot
+const FOLIAGE = `
+varying vec3 vT,vNo;uniform vec3 uSun;
+float spray(vec2 g,out float v){ float m=0.; v=.8; for(int i=0;i<3;i++){ vec2 q=g+float(i)*vec2(.5,.37), c=floor(q), f=fract(q)-.5; float h=h21(c+float(i)*17.), t=h*6.283; f-=(vec2(fract(h*5.7),fract(h*9.1))-.5)*.3; f=vec2(f.x*cos(t)+f.y*sin(t),f.y*cos(t)-f.x*sin(t)); float e=length(f*vec2(1.85,4.0+3.*f.x)), k=1.-smoothstep(.88,1.,e); if(k>m){ m=k; v=.62+.50*fract(h*13.)+.30*(1.-smoothstep(.0,.06,abs(f.y))); } } return m; }
+vec3 foliage(){ if(!gl_FrontFacing&&(vP<9.5||vP>11.5)) discard; vec3 o=vO.xyz; float s=vO.w, fw=max(max(fwidth(o.x),fwidth(o.y)),fwidth(o.z)), day=1.-uNight; vec3 V=normalize(vW-cameraPosition);
+  if(vP<.5||vP>14.5){ float b=vn(vec2((o.x+o.z)*17.+s,o.y*2.3))*.6+vn(vec2((o.x-o.z)*31.,o.y*6.))*.4; vec3 c=vC*(.55+.85*b); if(vP>14.5&&fract(s*3.7)<.26) c=mix(c,vec3(.72,.71,.66)*(.82+.25*b),step(o.y,1.12+.08*vn(vec2((o.x+o.z)*20.,s)))); return c; }
+  if(vP>13.5) return bloom(vT,o+s,vNo,fw)*mix(.55,1.1,smoothstep(.0,.6,o.y));
+  float back=pow(max(dot(V,uSun),0.),3.)*day, rim=abs(dot(normalize(vNormal),mat3(viewMatrix)*V)); vec3 c;
+  if(vP>12.5){ float t=atan(o.z,o.x), e=vn(vec2(t*6.+s,o.y*1.5))*.5+vn(vec2(t*17.,o.y*4.2+s))*.5; if(rim<.62&&e<(.62-rim)*.98) discard; c=vC*vT*(.34+1.22*smoothstep(.25,.75,e)); }
+  else if(vP>9.5){ vec2 q=vC.rg*2.-1.; float r=length(q); if(r>1.1) discard; float k=floor(vC.b*255.+.5), v=.9, m, hue=fract(s*.37); vec2 g=q*3.5+k*vec2(1.7,2.3); if(r>.72+.42*vn(g*.9+k)) discard; float w=fwidth(g.x)+fwidth(g.y);
+    if(vP>10.5){ vec2 a=fract(g*.8)-.5; float h=h21(floor(g*.8)), t=atan(a.y,a.x)*7.+h*9., l=length(a); m=w>.7?step(.42,w>1.8?vn(g*.9):vn(g*1.4)):step(abs(fract(t*.9)-.5),.17+.13*(1.-l*2.))*step(l,.56); v=.7+.6*l+.25*h; c=mix(vec3(.066,.135,.036),vec3(.095,.165,.050),hue); }
+    else {
+    #ifdef LOW
+      m=step(.38,vn(g*1.3)*.75+vn(g*2.6)*.25);
+    #else
+      m=w>.8?step(.38,w>1.8?vn(g*.9):vn(g*1.3)*.75+vn(g*2.6)*.25):spray(g,v);
+    #endif
+      c=mix(vec3(.100,.196,.034),vec3(.142,.212,.044),hue); }
+    if(m<.5) discard; c*=vT*v*mix(.66,1.24,smoothstep(2.1,5.4,o.y)); back*=1.6; }
+  else { vec3 p=o+vec3(s,0.,0.); float f1=1.-smoothstep(.05,.16,fw), l=v3(p*3.1),
   #ifdef LOW
-  m=vn(o.xz*9.5+o.y*7.),
+    m=vn(p.xz*9.5+p.y*vec2(7.,-9.)),
   #else
-  m=v3(o*9.5+7.),
+    m=v3(p*9.5+7.),
   #endif
-  rim=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(cameraPosition-vW,0.)).xyz))), e=l*.5+m*.5;
-  if(rim<.70&&e<(.70-rim)*.98) discard; float s=smoothstep(.25,.75,mix(l,e,f1)); diffuseColor.rgb*=.38+1.05*s; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.30,1.16,.74),smoothstep(.55,.8,m)*.7*f1); }
+    e=l*.5+m*.5; if(rim<.70&&e<(.70-rim)*.98) discard; c=vC*(.46+.95*smoothstep(.25,.75,mix(l,e,f1))); c=mix(c,c*vec3(1.30,1.16,.74),smoothstep(.55,.8,m)*.6*f1);
+  #ifndef LOW
+    if(fw<.07){ vec3 n=abs(vNo); float v, k=spray((n.y>max(n.x,n.z)?p.xz:n.x>n.z?p.zy:p.xy)*3.3,v); c*=mix(1.,mix(.46,1.15*v,k),1.-smoothstep(.03,.07,fw)); }
+  #endif
+     }
+  return c*(1.+back*vec3(1.1,.85,.1)); }
 `;
 // palm fronds: a flat strip each, cut into leaflets
-const PALM = `if(vP>.5&&vP<1.5){ float r=length(vO.xz), t=atan(vO.z,vO.x)*2.5464791, w=(t-floor(t+.5))*.3926991*r, aw=abs(w), q=(r-aw*.62)*9., d=abs(fract(q)-.5), fw=fwidth(q); if(aw>.028&&fw<1.1&&d>.36+.10*smoothstep(.1,0.,aw)-aw*.10) discard; diffuseColor.rgb*=(.62+.75*smoothstep(.02,.5,aw))*(1.-.35*smoothstep(.12,.36,d)*(1.-smoothstep(.4,1.,fw))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.44,.20),step(aw,.03)*.8); }
+const PALM = `if(vP<.5&&vO.y<5.6){ float t=atan(vO.z,vO.x)*1.5915, y=vO.y*3.4, fw=fwidth(y); vec2 q=abs(fract(vec2(t*.8+y*.5,t*.8-y*.5))-.5); float e=max(q.x,q.y); diffuseColor.rgb*=mix(.86,(.72+.55*(1.-smoothstep(.0,.42,e)))*(1.-.55*smoothstep(.38,.48,e)),1.-smoothstep(.15,.6,fw))*(.8+.35*vn(vec2(t*4.,y))); }
+if(vP>.5&&vP<1.5){ float r=length(vO.xz), t=atan(vO.z,vO.x)*2.5464791, w=(t-floor(t+.5))*.3926991*r, aw=abs(w), q=(r-aw*.62)*9., d=abs(fract(q)-.5), fw=fwidth(q); if(aw>.028&&fw<1.1&&d>.36+.10*smoothstep(.1,0.,aw)-aw*.10) discard; diffuseColor.rgb*=(.62+.75*smoothstep(.02,.5,aw))*(1.-.35*smoothstep(.12,.36,d)*(1.-smoothstep(.4,1.,fw))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.44,.20),step(aw,.03)*.8); }
 `;
 // cars: the body is a smooth shell, everything on it is drawn here in metres, so it stays sharp at any size.  aP 1 body, 5 the part with the windows, 6 wheels, 7 plain glass
 const CARF = `
@@ -473,7 +511,7 @@ void car(inout vec3 c){
   carE+=rf*(gl*(CARGLASS)+sh*(CARPAINT))+vec3(1.,.95,.86)*su*(gl*5.+sh*CARSUN);
 }
 `;
-// what the small things of the street are made of.  aP: 10 carpet (aC = u, v, which), 11 sun panel (u, v), 12 leaves, 13 cloth, 14 wood, 15 heaped fruit, 16 louvres, 17 a mesh dish
+// what the small things of the street are made of.  aP: 10 carpet (aC = u, v, which), 11 sun panel (u, v), 12 leaves, 13 cloth, 14 wood, 15 heaped fruit, 16 louvres, 17 a mesh dish, 18 a bush in bloom
 const DECO = `
 vec3 deco(vec3 c,float P){ vec3 n=normalize(vNormal); vec2 q=vW.xz; float a=fwidth(q.x)+fwidth(q.y)+fwidth(vW.y), fd=1.-smoothstep(.02,.14,a), day=1.-uNight;
   if(P<10.5){ vec2 u=vec2(c.r,c.g*1.36); float s=floor(c.b*4.99+.01), w=fwidth(u.x)+fwidth(u.y)+1e-4, f1=1.-smoothstep(.02,.09,w), e=min(min(u.x,1.-u.x),min(u.y,1.36-u.y)); vec3 A=s<.5?vec3(.30,.018,.028):s<1.5?vec3(.40,.055,.022):s<2.5?vec3(.020,.055,.17):s<3.5?vec3(.17,.018,.065):vec3(.46,.20,.04), B=s==2.?vec3(.42,.05,.03):vec3(.03,.05,.13), I=vec3(.66,.52,.32);
@@ -488,6 +526,7 @@ vec3 deco(vec3 c,float P){ vec3 n=normalize(vNormal); vec2 q=vW.xz; float a=fwid
   if(P<14.5){ float s=abs(n.y)>2.?0.:1.; vec2 b=vec2(dot(q,vec2(.71,.70))*2.1,vW.y*17.+dot(q,vec2(-.7,.71))*13.); return c*(.80+.42*vn(b))*(1.-.28*fd*smoothstep(.10,.03,abs(fract(b.y*.42)-.5))); }
   if(P<15.5){ vec2 b=q/.115+vec2(vW.y*3.,0.); vec2 i=floor(b), f=fract(b)-.5; float h=h21(i), d=length(f-(vec2(h,fract(h*7.3))-.5)*.2); float g=1.-smoothstep(.3,.9,a/.115); return mix(c*.86,c*(.78+.5*h)*(1.30-2.6*d*d)*(1.-.62*smoothstep(.36,.52,d))+vec3(.18)*smoothstep(.16,.03,length(f-vec2(-.13,.12)))*day,g); }
   if(P<16.5) return c*(1.-.45*fd*step(.5,fract(vW.y*17.)));
+  if(P>17.5) return bloom(c,vW,normalize(vNormal)*mat3(viewMatrix),a*.6);
   float r=vn(q*3.)*.3; vec2 m=abs(fract(vec2(dot(q,vec2(.7,.7))+vW.y,dot(q,vec2(-.7,.7))-vW.y)*13.)-.5); return c*(.80+.2*r)*(1.-.30*fd*smoothstep(.36,.5,max(m.x,m.y))); }
 `;
 // vehicles, trees, posts: per-instance paint applied where aP = 1, glow where aP = 2 (head) / 3 (tail)
@@ -496,15 +535,16 @@ export function propMat(o = {}) {
   const m = new Mt({ color: 0xffffff, ...rest });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, car || {});
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;attribute float iB;varying vec3 vC;varying float vP,vB;varying vec3 vW;'+(leaf ? 'varying vec4 vO;' : car ? 'varying vec3 vO,vN,vE;' : ''))
-      .replace('#include <color_vertex>', `float aP=floor(aC.w*255.+.5);vC=aC.rgb;vP=aP;vB=iB;${leaf === 2 ? 'vO=vec4(position,0.);' : leaf ? 'vO=vec4(position,fract(instanceMatrix[3].x*.7+instanceMatrix[3].z*.3)*40.);' : car ? 'vO=position;vN=normal;{mat4 Q=modelMatrix;\n#ifdef USE_INSTANCING\nQ=Q*instanceMatrix;\n#endif\nvE=position-(cameraPosition-Q[3].xyz)*mat3(Q);}' : ''}\n#ifdef USE_INSTANCING_COLOR\nif(aP>.5&&aP<1.5||aP>4.5&&aP<5.5) vC=aC.rgb*instanceColor.rgb;\n#endif`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;attribute float iB;varying vec3 vC;varying float vP,vB;varying vec3 vW;'+(leaf ? 'varying vec4 vO;varying vec3 vT,vNo;' + SWAY : car ? 'varying vec3 vO,vN,vE;' : ''))
+      .replace('#include <color_vertex>', `float aP=floor(aC.w*255.+.5);vC=aC.rgb;vP=aP;vB=iB;${leaf ? 'vO=vec4(position,seedOf(instanceMatrix));vNo=normal;vT=vec3(1.);' : car ? 'vO=position;vN=normal;{mat4 Q=modelMatrix;\n#ifdef USE_INSTANCING\nQ=Q*instanceMatrix;\n#endif\nvE=position-(cameraPosition-Q[3].xyz)*mat3(Q);}' : ''}\n#ifdef USE_INSTANCING_COLOR\nif(aP>.5&&aP<1.5||aP>4.5&&aP<5.5) vC=aC.rgb*instanceColor.rgb;${leaf ? 'vT=instanceColor.rgb;' : ''}\n#endif`)
+      .replace('#include <begin_vertex>', leaf ? '#include <begin_vertex>\ntransformed+=sway(position,vP,vO.w);' : '#include <begin_vertex>')
       .replace('#include <project_vertex>', `#include <project_vertex>\n#ifdef USE_INSTANCING\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;varying float vP,vB;varying vec3 vW;uniform float uTime,uNight,uCut;uniform vec3 uCar,uCam;'+NOISE+(leaf ? 'varying vec4 vO;\n' + V3 : car ? 'varying vec3 vO,vN;uniform vec3 uSun,uSkyA,uSkyB,uGlow;uniform vec4 uK0,uK1,uK2,uK3,uK4,uK5,uK6,uK7,uKf,uKb,uKg,uWh;varying vec3 vE;\n' + SKY.slice(0, SKY.indexOf('vec3 water(')) : ''))
-      .replace('void main() {', (car ? 'float ar(float d,float a){return 1.-smoothstep(-a,a,d);}\nfloat li(float d,float w,float a){return (1.-smoothstep(w-a,w+a,d))*min(1.,w*2./max(a,1e-4));}\n' + CARF.replace('CARPAINT', rest.metalness === undefined ? '.05+.45*f' : '.035+.34*f').replace('CARGLASS', rest.metalness === undefined ? '.10+.80*f' : '.05+.50*f').replace('CARDIRT', rest.metalness === undefined ? '.26' : '.10').replace('CARSUN', rest.metalness === undefined ? '2.6' : '.0') : deco ? DECO : '') + 'void main() {')
-      .replace('#include <color_fragment>', `${cut ? CUT : ''}${leaf === 2 ? PALM : leaf ? LEAF : ''}diffuseColor.rgb*=${deco ? '(vP>9.5?deco(vC,vP):vC)' : 'vC'};${car ? 'car(diffuseColor.rgb);' : ''}if(vP<1.5${car ? '||vP>4.5&&vP<5.5' : deco ? '||vP>9.5' : ''}) diffuseColor.rgb=white(diffuseColor.rgb,vW,dot(normalize(vNormal),viewMatrix[1].xyz),${snow.toFixed(2)});diffuseColor.rgb*=cloud(vW.xz);`)
-      .replace('#include <emissivemap_fragment>', `${car ? 'totalEmissiveRadiance+=carE;' : ''}if(vP>1.5${car ? '&&vP<3.5' : deco ? '&&vP<9.5' : ''}) totalEmissiveRadiance+=vC*(vP>2.5?.3+uNight*1.1+vB*2.6:${lit ? '.12+uNight*2.2);else totalEmissiveRadiance+=diffuseColor.rgb*uNight*.55;' : '.12+uNight*2.2);'}`);
+      .replace('void main() {', (car ? 'float ar(float d,float a){return 1.-smoothstep(-a,a,d);}\nfloat li(float d,float w,float a){return (1.-smoothstep(w-a,w+a,d))*min(1.,w*2./max(a,1e-4));}\n' + CARF.replace('CARPAINT', rest.metalness === undefined ? '.05+.45*f' : '.035+.34*f').replace('CARGLASS', rest.metalness === undefined ? '.10+.80*f' : '.05+.50*f').replace('CARDIRT', rest.metalness === undefined ? '.26' : '.10').replace('CARSUN', rest.metalness === undefined ? '2.6' : '.0') : deco ? BLOOM + DECO : leaf === 1 ? BLOOM + FOLIAGE : '') + 'void main() {')
+      .replace('#include <color_fragment>', `${cut ? CUT : ''}${leaf === 2 ? PALM : ''}diffuseColor.rgb*=${deco ? '(vP>9.5?deco(vC,vP):vC)' : leaf === 1 ? 'foliage()' : 'vC'};${car ? 'car(diffuseColor.rgb);' : ''}if(vP<1.5${car ? '||vP>4.5&&vP<5.5' : deco || leaf ? '||vP>9.5' : ''}) diffuseColor.rgb=white(diffuseColor.rgb,vW,dot(normalize(vNormal),viewMatrix[1].xyz),${snow.toFixed(2)});diffuseColor.rgb*=cloud(vW.xz);`)
+      .replace('#include <emissivemap_fragment>', `${car ? 'totalEmissiveRadiance+=carE;' : ''}if(vP>1.5${car ? '&&vP<3.5' : deco || leaf ? '&&vP<9.5' : ''}) totalEmissiveRadiance+=vC*(vP>2.5?.3+uNight*1.1+vB*2.6:${lit ? '.12+uNight*2.2);else totalEmissiveRadiance+=diffuseColor.rgb*uNight*.55;' : '.12+uNight*2.2);'}`);
   };
-  if (leaf === 2) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;float faceDirection=1.;'); }; } // a leaf is as bright from below
+  if (leaf) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;float faceDirection=1.;'); }; } // a leaf is as bright from below
   if (car && rest.metalness !== undefined) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.07,carL);metalnessFactor*=1.-carL;if(vP<.5||vP>5.5){roughnessFactor=.7;metalnessFactor=0.;}'); }; }
   if (lowDetail.on) m.defines = { LOW: 1, ...(m.defines || {}) };
   m.customProgramCacheKey = () => 'prop' + (cut ? 1 : 0) + (lit ? 'n' : '') + (o.std ? 's' : 'l') + (leaf ? 'f' + leaf : '') + (car ? 'c' : '') + snow;
@@ -512,6 +552,11 @@ export function propMat(o = {}) {
 }
 
 // soft pools of light under street lamps and in front of cars
+let dapple; export function leafShade() { // light falls through between the leaves
+  if (dapple) return dapple; dapple = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); dapple.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;varying vec4 vO;varying vec3 vK;' + SWAY).replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=vec3(aC.xy,floor(aC.w*255.+.5));vO=vec4(position,seedOf(instanceMatrix));if(vK.z>9.5&&vK.z<11.5&&fract(aC.z*127.5+.25)<.5) transformed=vec3(0.); else transformed+=sway(position,vK.z>9.5?1.:vK.z,vO.w);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime,uNight;varying vec4 vO;varying vec3 vK;' + NOISE + V3).replace('void main() {', 'void main() {\nif(vK.z>.5&&vK.z<13.5){ vec2 q=vK.xy*2.-1.; if(vK.z>9.5&&vK.z<11.5&&dot(q,q)>.72) discard; if(vn(vO.xz*2.6+vO.y*vec2(1.9,-1.3)+vO.w)<.37) discard; }'); }; dapple.customProgramCacheKey = () => 'leafShade'; return dapple;
+}
 export const poolMat = new T.ShaderMaterial({
   uniforms: { uNight: U.uNight, uWx: U.uWx }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -9000, // about 25 cm nearer than it is, so that no hump in the road cuts it
   vertexShader: `attribute vec2 aQ;attribute vec3 aC;varying vec2 q;varying vec3 c;void main(){q=aQ;c=aC;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\n#ifdef USE_INSTANCING_COLOR\nc*=instanceColor;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}`,

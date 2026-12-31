@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import O from './shapes.js';
 import { flagAt, inst, propGeo, pbox, mats } from './world.js';
-import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, LAWN, WATER, GLOW, CHASE, FLOOD, grow, curve, bounds, inside, rnd } from './kit.js';
+import { C, PAL, mul, mix, TAU, BRICK, ORNATE, GLASS, STONE, LAWN, WATER, GLOW, CHASE, FLOOD, grow, curve, bounds, inside, rnd, BLOOM } from './kit.js';
 import { local, sides, teeth, plate, archLine, CROWN, sheet } from './lm-grand.js';
 import { machines } from './lm-towers.js';
 
@@ -86,7 +86,7 @@ export const cypress = (k, u, v, h = 7, y = 0) => k.turn(u, y, v, [[.16, 0], [.1
 export function hedge(k, P, h = .8, w = .4, c = C('#4d7436')) { for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i]; k.box((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, Math.hypot(q[0] - p[0], q[1] - p[1]) / 2 + w * .8, w, h, c, Math.atan2(q[1] - p[1], q[0] - p[0])); } }
 export const lawn = (k, R, y = .12, c = GRASS) => k.lid(R, y, c, { k: LAWN, s: 0, H: 400 });
 const PETAL = ['#d8342a', '#f2b51d', '#e88bb0', '#f3f0e6', '#b04aa0'].map(C);
-export function bed(k, R, seed = 1, rim = C('#cfc4ab')) { const r = rnd(seed), [cu, cv, a, b] = bounds(R), n = Math.min(60, Math.round(a * b * 1.6)); k.rim(R, 0, .35, .22, rim); k.lid(R, .26, C('#5b7a3a')); for (let i = 0; i < n; i++) { const u = cu + (r() * 2 - 1) * a, v = cv + (r() * 2 - 1) * b; if (inside(R, u, v)) k.ball(u, .42, v, .26, .22, .26, PETAL[(r() * 5) | 0], 0, 5); } }
+export function bed(k, R, seed = 1, rim = C('#cfc4ab')) { const r = rnd(seed), [cu, cv, a, b] = bounds(R), n = Math.min(60, Math.round(a * b * 1.6)); k.rim(R, 0, .35, .22, rim); k.lid(R, .26, C('#5b7a3a')); for (let i = 0; i < n; i++) { const u = cu + (r() * 2 - 1) * a, v = cv + (r() * 2 - 1) * b; if (inside(R, u, v)) k.ball(u, .38, v, .38, .30, .38, PETAL[(r() * 5) | 0], BLOOM, 7); } }
 export const pond = (k, u, v, r, y = .55, c = WHITE, lit = .8) => { k.turn(u, 0, v, [[r + .7, 0], [r + .7, y], [r, y], [r, .2]], c, 28, FLOOD); k.lid(Array.from({ length: 24 }, (_, i) => [u + Math.cos(-i / 24 * TAU) * r, v + Math.sin(-i / 24 * TAU) * r]), y - .16, PAL.water, { k: WATER, s: lit, H: 400 }); };
 export const lamp = (k, u, v, h = 4, y = 0) => { k.turn(u, y, v, [[.16, 0], [.09, .4], [.07, h]], IRON, 6); k.ball(u, y + h + .2, v, .28, .3, .28, [1, .86, .6], GLOW, 7); };
 export function bench(k, u, v, a = 0) { sub(k, u, 0, v, a, q => { q.box(0, .42, 0, 1, .24, .08, WOOD); q.box(0, .55, -.26, 1, .05, .42, WOOD); for (const e of [-.8, .8]) q.box(e, 0, 0, .05, .24, .42, IRON); }); }
@@ -117,8 +117,15 @@ export const crescent = (k, u, y, v, r, c = C('#d3202a')) => { const n = 14, P =
 
 // ---------------------------------------------------------------- people standing about: x, z, which way, colour
 let manG; const COAT = ['#23303c', '#6d2a1f', '#8a7a5c', '#f0efe9', '#2c4a72', '#4c6b3a', '#c7b48f', '#8c1d2f', '#3a3c40', '#5b6b78'];
+// a rounded piece of a figure: rings [height, half width, half depth] at x, pushed forward by z
+function form(G, x, L, c, n, P = 0, z = 0) { const v = G.n; L.forEach(([y, a, b], i) => { const p = L[Math.max(0, i - 1)], q = L[Math.min(L.length - 1, i + 1)], sl = (p[1] - q[1]) / (q[0] - p[0]); for (let k = 0; k <= n; k++) { const t = k / n * TAU, u = Math.cos(t) / a, w = Math.sin(t) / b, l = Math.hypot(u, w), m = Math.hypot(1, sl); G.v({ p: [x + Math.cos(t) * a, y, z + Math.sin(t) * b], n: [u / l / m, sl / m, w / l / m], aC: c, aP: [P] }); } }); for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < n; k++) { const a = v + i * (n + 1) + k, b = a + n + 1; G.quad(a, b, b + 1, a + 1); } }
 export function folk(s, L, y = 0, sc = 1) {
-  manG ||= propGeo(G => { const P = [.16, .17, .2], K = [.62, .43, .32]; for (const e of [-1, 1]) { pbox(G, e * .1, 0, 0, .075, .82, .1, P); pbox(G, e * .27, .78, 0, .055, .6, .07, [.92, .92, .92], 1); } pbox(G, 0, .8, 0, .21, .64, .13, [1, 1, 1], 1); pbox(G, 0, 1.46, 0, .1, .24, .11, K); pbox(G, 0, 1.62, -.02, .115, .12, .125, [.06, .05, .045]); });
-  const m = inst(manG, mats.propLit, L.map(([x, z, a = 0, c], i) => [x, y, z, a, (.94 + (i * 7 % 5) * .03) * sc, c || COAT[(i * 5 + 3) % 10]]), 1); m.castShadow = true; m.userData.keep = true; return s.add(m);
+  manG ||= [0, 1].map(w => propGeo(G => { const P = [.16, .17, .2], K = [.62, .43, .32], H = [.06, .05, .045], W = [1, 1, 1];
+    if (w) { form(G, 0, [[.03, .24, .22], [.45, .20, .18], [.92, .175, .135], [1.12, .135, .105], [1.32, .165, .115], [1.45, .13, .085], [1.52, .05, .05]], W, 9, 1); form(G, 0, [[1.40, .135, .12], [1.50, .095, .10], [1.64, .118, .128], [1.74, .098, .108], [1.80, .02, .02]], [.80, .74, .66], 8, 0, -.02); }
+    else { for (const e of [-1, 1]) { form(G, e * .095, [[.05, .058, .062], [.45, .066, .07], [.86, .09, .10]], P, 6); form(G, e * .10, [[0, .055, .12], [.06, .055, .11], [.09, .03, .05]], H, 6, 0, .04); } form(G, 0, [[.80, .165, .115], [.98, .158, .11], [1.22, .195, .125], [1.38, .195, .11], [1.47, .11, .075], [1.51, .05, .05]], W, 9, 1); form(G, 0, [[1.56, .102, .112], [1.66, .112, .122], [1.74, .088, .10], [1.785, .02, .02]], H, 8, 0, -.018); }
+    form(G, 0, [[1.44, .048, .05], [1.50, .058, .062], [1.58, .084, .098], [1.68, .080, .096], [1.75, .03, .03]], K, 8, 0, .012);
+    for (const e of [-1, 1]) { form(G, e * .235, [[.86, .040, .044], [1.12, .046, .05], [1.36, .058, .062], [1.43, .02, .03]], W, 6, 1, .01); form(G, e * .24, [[.74, .018, .03], [.80, .032, .042], [.87, .03, .034]], K, 5, 0, .02); } }));
+  const at = [], M = []; for (const w of [0, 1]) { const A = L.map(([x, z, a = 0, c], i) => [x, y, z, a, (.94 + (i * 7 % 5) * .03) * sc * (w ? .95 : 1), c || COAT[(i * 7 + 3) % 10]]).filter((_, i) => { const y = (i * 7 % 5 > 2) === !!w; if (y) at[i] = [M.length, at.filter(q => q && q[0] === M.length).length]; return y; }); if (!A.length) continue; const m = inst(manG[w], mats.propLit, A, 1); m.castShadow = true; m.userData.keep = true; s.add(m); M.push(m); }
+  return { M, move(i, mat) { const [k, j] = at[i]; M[k].setMatrixAt(j, mat); M[k].instanceMatrix.needsUpdate = true; } }; // for those who walk
 }
 export const mingle = (k, n, u0, u1, v0, v1, seed = 1) => { const r = rnd(seed); return Array.from({ length: n }, () => [...put(k, u0 + r() * (u1 - u0), v0 + r() * (v1 - v0)), r() * TAU]); };

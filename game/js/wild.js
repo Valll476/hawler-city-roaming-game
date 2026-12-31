@@ -153,7 +153,7 @@ export function* wildChunk(ch, add) {
       if (c & 4 && r() < .4 && h < 700) pops.push([x, h - .2, z, r() * 6.28, .7 + r() * .4, OAK[r() * 5 | 0], 1.1]); else trees.push([x, h - .3, z, r() * 6.28, s * (wood ? 1.1 : .85), OAK[r() * 5 | 0], .8 + r() * .4]); }
     if (r() < .5 * few) { const x = X + r() * GS, z = Z + r() * GS, h = height(x, z), sl = Math.hypot(height(x + 4, z) - h, height(x, z + 4) - h) / 4; if (h > 60 && !onTop(x, z) && r() < sl * 2.2 + (h > 1250 ? .35 : .03) && outside(x, z) > 100) { nearest(x, z, 16, null, Q9); if (Q9.e < 0 || Q9.d > city.w[Q9.e] + 4) rocks.push([x, h - .1, z, r() * 6.28, .5 + r() * r() * 1.9, '#ffffff', .8]); } }
   } if (++n % 2 === 0) yield; }
-  for (const [g, l, sh] of [[oakG, trees, 1], [treeG(), pops, 1], [rockG, rocks, 0]]) if (l.length) { const m = inst(g, mats.propCut, l, true); m.castShadow = !!sh && !lowDetail.on; m.receiveShadow = true; m.userData.own = 1; add(m); }
+  for (const [g, l, sh] of [[oakG, trees, 1], [treeG(), pops, 1], [rockG, rocks, 0]]) if (l.length) { const m = inst(g, sh ? mats.leaf : mats.propCut, l, true); m.castShadow = !!sh && !lowDetail.on; m.receiveShadow = true; m.userData.own = 1; add(m); }
 }
 let popG; const treeG = () => popG ||= propGeo(G => { cyl(G, 0, 0, 0, .16, .12, 1.4, lin('#6b5238'), 5); for (const [y, r, sy, s] of [[3.6, 1.1, 2.3, 11], [6.2, .72, 2.4, 4]]) lump(G, 0, y, 0, r, sy, lin('#5d8142'), s, .2); });
 

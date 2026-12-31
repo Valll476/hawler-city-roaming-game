@@ -2,7 +2,7 @@
 // Where the map marks a playground, it stands in its true place. The others are made up for parks the map leaves empty (tools/paths.py).
 import { clear } from './world.js';
 import { walks } from './walks.js';
-import { C, mul, mix, TAU, STONE, TILED, WATER, GLOW, FLOOD, PAL, oval, jets, rnd } from './kit.js';
+import { C, mul, mix, TAU, STONE, TILED, WATER, GLOW, FLOOD, PAL, oval, jets, rnd, BLOOM } from './kit.js';
 import { part, pools, PAINT } from './lm-fun.js';
 import { WHITE, WOOD, IRON, PAVE, sub, put, hedge, cypress, lamp, bench, parasol, awning, folk, mingle } from './lm-forms.js';
 
@@ -13,14 +13,14 @@ function floor(k, R, c = PAVE) { disc(k, 0, R, .05, c, 36); disc(k, R - .45, R, 
 // a bed of flowers between two circles
 function wedge(k, r0, r1, a0, a1, seed) {
   const r = rnd(seed), n = Math.max(3, Math.round((a1 - a0) * r1 / 1.6)), R = []; for (let i = 0; i <= n; i++) R.push(on(a0 + (a1 - a0) * i / n, r1)); for (let i = n; i >= 0; i--) R.push(on(a0 + (a1 - a0) * i / n, r0));
-  k.ring(R, 0, .32, mul(SAND, .92), {}); k.lid(R, .3, LEAF); const m = Math.min(26, Math.round((a1 - a0) * (r1 * r1 - r0 * r0) * .55)), c = (r() * 6) | 0; for (let i = 0; i < m; i++) { const f = (i + .5) / m, q = r0 + .35 + r() * (r1 - r0 - .7), [u, v] = on(a0 + (a1 - a0) * f, q); k.ball(u, .46, v, .27, .23, .27, PETAL[(c + (q > (r0 + r1) / 2 ? 1 : 0) * 2) % 6], 0, 5); }
+  k.ring(R, 0, .32, mul(SAND, .92), {}); k.lid(R, .3, LEAF); const m = Math.min(26, Math.round((a1 - a0) * (r1 * r1 - r0 * r0) * .55)), c = (r() * 6) | 0; for (let i = 0; i < m; i++) { const f = (i + .5) / m, q = r0 + .35 + r() * (r1 - r0 - .7), [u, v] = on(a0 + (a1 - a0) * f, q); k.ball(u, .42, v, .40, .30, .40, PETAL[(c + (q > (r0 + r1) / 2 ? 1 : 0) * 2) % 6], BLOOM, 7); }
 }
 const lights = (k, s, R, n, a = 0) => { const L = []; for (let i = 0; i < n; i++) { const [u, v] = on(a + i / n * TAU, R); lamp(k, u, v, 3.4); L.push([...put(k, u * .92, v * .92), 7]); } pools(s, L); };
 const seats = (k, R, n, a = 0) => { for (let i = 0; i < n; i++) { const t = a + i / n * TAU, [u, v] = on(t, R); bench(k, u, v, t + Math.PI / 2); } };
 
 function* fountain(k, s, R, n) {
   floor(k, R, SAND); disc(k, R * .52, R * .57, .066, RED, 36); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; wedge(k, R * .62, R * .86, a + .13, a + TAU / 8 - .13, n * 8 + i); } yield;
-  const b = R * .36; k.turn(0, 0, 0, [[b, 0], [b, .62], [b - .34, .65], [b - .34, .3]], WHITE, 30, FLOOD); k.lid(oval(0, 0, b - .3, b - .3, 26), .46, PAL.water, { k: WATER, s: .8, H: 400 });
+  const b = R * .36; k.turn(0, 0, 0, [[b + .14, 0], [b + .14, .1], [b, .14], [b - .02, .48], [b + .1, .54], [b + .1, .64], [b - .34, .66], [b - .36, .3]], WHITE, 36, FLOOD); k.lid(oval(0, 0, b - .3, b - .3, 36), .46, PAL.water, { k: WATER, s: .8, H: 400 });
   k.turn(0, .3, 0, [[.95, 0], [.6, .4], [.32, 1], [.3, 1.35], [b * .42, 1.7], [b * .43, 1.86], [.3, 1.8], [.2, 2.5], [.72, 2.8], [.75, 2.92], [.1, 2.86]], WHITE, 18, FLOOD);
   const J = [], [x, z] = put(k, 0, 0); J.push([x, 3.1, z, 1.5, 0, n % 7]); for (let i = 0; i < 10; i++) { const [u, v] = on(i / 10 * TAU, b * .74), w = put(k, u, v); J.push([w[0], .46, w[1], 1.5 + (i % 2) * .5, i * .4, n % 7]); } const j = jets(J); s.add(j); yield;
   seats(k, R * .94, 4, TAU / 16); lights(k, s, R * .96, 6, .2); folk(s, mingle(k, 7, -R * .9, R * .9, R * .42, R * .6, n));
@@ -45,8 +45,8 @@ function* pavilion(k, s, R, n) {
 }
 function* star(k, s, R, n) {
   floor(k, R, C('#d8cbb0')); const P = i => on(i / 16 * TAU, i % 2 ? R * .46 : R * .84); for (let i = 0; i < 16; i += 2) { hedge(k, [P(i), P(i + 1)], .75, .3); hedge(k, [P(i + 1), P(i + 2)], .75, .3); } yield;
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = rnd(n * 5 + i); k.lid([on(a - .3, R * .5), on(a + .3, R * .5), on(a, R * .78)].reverse(), .09, LEAF); for (let j = 0; j < 9; j++) { const f = r(), [u, v] = on(a + (r() - .5) * .44 * (1 - f), R * (.5 + f * .24)); k.ball(u, .26, v, .25, .22, .25, PETAL[(i % 2 * 2 + n) % 6], 0, 5); } } yield;
-  k.turn(0, 0, 0, [[R * .3, 0], [R * .3, .4], [R * .3 - .3, .4], [R * .3 - .3, .28]], WHITE, 24, FLOOD); k.lid(oval(0, 0, R * .3 - .25, R * .3 - .25, 20), .3, LEAF); for (let i = 0; i < 16; i++) { const [u, v] = on(i / 16 * TAU, R * .24); k.ball(u, .45, v, .26, .22, .26, PETAL[(n + 1) % 6], 0, 5); } cypress(k, 0, 0, 6.5, .2); for (let i = 0; i < 8; i++) { const [u, v] = on((i + .5) / 8 * TAU, R * .7); k.turn(u, 0, v, [[.34, 0], [.42, .5], [.36, .55]], C('#b5653a'), 8); k.ball(u, .95, v, .5, .5, .5, C('#4d7436'), 0, 7); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = rnd(n * 5 + i); k.lid([on(a - .3, R * .5), on(a + .3, R * .5), on(a, R * .78)].reverse(), .09, LEAF); for (let j = 0; j < 9; j++) { const f = r(), [u, v] = on(a + (r() - .5) * .44 * (1 - f), R * (.5 + f * .24)); k.ball(u, .22, v, .38, .30, .38, PETAL[(i % 2 * 2 + n) % 6], BLOOM, 7); } } yield;
+  k.turn(0, 0, 0, [[R * .3, 0], [R * .3, .4], [R * .3 - .3, .4], [R * .3 - .3, .28]], WHITE, 24, FLOOD); k.lid(oval(0, 0, R * .3 - .25, R * .3 - .25, 20), .3, LEAF); for (let i = 0; i < 16; i++) { const [u, v] = on(i / 16 * TAU, R * .24); k.ball(u, .42, v, .36, .28, .36, PETAL[(n + 1) % 6], BLOOM, 7); } cypress(k, 0, 0, 6.5, .2); for (let i = 0; i < 8; i++) { const [u, v] = on((i + .5) / 8 * TAU, R * .7); k.turn(u, 0, v, [[.34, 0], [.42, .5], [.36, .55]], C('#b5653a'), 8); k.ball(u, .95, v, .5, .5, .5, C('#4d7436'), 0, 7); }
   seats(k, R * .93, 4, TAU / 16); lights(k, s, R * .96, 6); folk(s, mingle(k, 6, -R * .8, R * .8, R * .8, R * .95, n));
 }
 // a tea house with tables under parasols and lights on strings

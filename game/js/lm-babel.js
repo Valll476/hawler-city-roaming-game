@@ -1,12 +1,11 @@
 // The Hanging Gardens of Babylon Park in Ankawa, opened in 2026. The outline is the map's; what stands inside follows the news about it, the layout is a guess.
 import * as T from '../lib/three.module.min.js';
-import { solid, clear, flagAt, propGeo, pbox, cyl, mats, inst } from './world.js';
+import { solid, clear, flagAt, propGeo, pbox, cyl, mats, inst, roseBush } from './world.js';
 import { C, PAL, mul, mix, TAU, GLASS, SEATS, WATER, LAWN, GLOW, FLOOD, STONE, curve, oval, jets, rnd } from './kit.js';
 import { pools, palm, crowd } from './lm-fun.js';
 
 const X = -92, Z = -4618, A = -.18, ca = Math.cos(A), sa = Math.sin(A), W = (u, v) => [X + u * ca - v * sa, Z + u * sa + v * ca], WHITE = C('#f1efe8'), GOLD = C('#e8a92b'), PAVE = C('#d9cbaa');
 const HILL = [-48, -28], SQ = [-50, 86], F1 = [46, -36], F2 = [47, 110], PADEL = [102, -72], CAFE = [[6, -78], [98, -10], [-94, 118], [6, 92]];
-const flower = () => propGeo(G => { cyl(G, 0, 0, 0, .95, .8, .5, [.20, .36, .13], 6); for (let i = 0; i < 5; i++) { const a = i * 1.57; pbox(G, Math.cos(a) * .52 * (i ? 1 : 0), .48, Math.sin(a) * .52 * (i ? 1 : 0), .28, .22 + (i % 2) * .08, .28, [1, 1, 1], 1); } });
 // a path: a flat band along a line
 function path(k, P, w, y = .07, c = PAVE, o) { const n = P.length, L = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l * w, z = (b[0] - a[0]) / l * w; return [[p[0] + x, p[1] + z], [p[0] - x, p[1] - z]]; }); for (let i = 1; i < n; i++) k.face([[L[i - 1][0][0], y, L[i - 1][0][1]], [L[i][0][0], y, L[i][0][1]], [L[i][1][0], y, L[i][1][1]], [L[i - 1][1][0], y, L[i - 1][1][1]]].reverse(), c, o); return k; }
 const line = (...p) => curve(p.map(q => [q[0], 0, q[1]]), Math.max(8, p.length * 7)).map(q => [q[0], q[2]]), flatRing = (k, u, v, r0, r1, y, c, n = 36) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, P = (t, r) => [u + Math.cos(t) * r, y, v + Math.sin(t) * r]; k.face([P(a, r0), P(b, r0), P(b, r1), P(a, r1)], c); } };
@@ -44,7 +43,7 @@ function* garden(k, s) {
   // flowers: round the hill, along the walks, round the fountains
   const F = [], K = ['#d8324a', '#f2c230', '#f4f0e8', '#d6417f', '#e2702b', '#8a4fb0'], put = (u, v, y, c, z = 1) => { const [x, w] = W(u, v); F.push([x, y, w, r() * 6, z * (.7 + r() * .4), c]); }; for (const [R, y, j] of [[22.2, .7, 0], [19.4, 2.1, 3], [16.2, 3.7, 1], [12.4, 5.05, 2], [8, 5.85, 4]]) for (let i = 0, n = Math.round(R * 3.1); i < n; i++) { const a = i / n * TAU; put(HILL[0] + Math.cos(a) * R, HILL[1] + Math.sin(a) * R, y - .1, K[j]); }
   const far = (u, v, d) => PATHS.every(([w, P]) => P.every(p => Math.hypot(p[0] - u, p[1] - v) > w * .5 + d)), busy2 = (u, v) => Math.hypot(u - 59, v - 41.7) < 40 || (Math.abs(u - SQ[0]) < 33 && Math.abs(v - SQ[1]) < 33) || Math.hypot(u - HILL[0], v - HILL[1]) < 47 || [F1, F2].some(f => Math.hypot(u - f[0], v - f[1]) < 19) || CAFE.some(f => Math.hypot(u - f[0], v - f[1]) < 9.5) || (Math.abs(u - PADEL[0]) < 14 && Math.abs(v - PADEL[1]) < 13); PATHS.forEach(([w, P], j) => { for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(l / 1.5)); for (let q2 = 0; q2 < m; q2++) for (const e of [-1, 1]) { const t = q2 / m, u = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / l * e * (w * .5 + 1.15), v = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / l * e * (w * .5 + 1.15); if (far(u, v, .8) && !busy2(u, v)) put(u, v, 0, K[(j + (e > 0 ? 0 : 2)) % 6], .85); } } }); for (const f of [F1, F2]) for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, u = f[0] + Math.cos(a) * 19.4, v = f[1] + Math.sin(a) * 19.4; if (far(u, v, 1)) put(u, v, 0, K[i % 2 ? 3 : 1]); }
-  const fm = inst(flower(), mats.propLit, F, true); fm.receiveShadow = true; s.add(fm); yield;
+  const fm = inst(roseBush(), mats.leaf, F, true); fm.receiveShadow = true; s.add(fm); yield;
   for (const [u, v, h] of [[-84, 50, 9], [-16, 50, 9], [-84, 122, 9], [-16, 122, 9], [-72, 26, 8], [-60, 27, 8], [-30, 30, 8], [-18, 31, 8], [30, -60, 8], [64, -26, 8], [28, 128, 8], [66, 126, 8], [86, -50, 8], [118, -52, 8]]) palm(k, u, 0, v, h, u + v + 300); pools(s, [[...W(...HILL), 46], [...W(...SQ), 40], [...W(...F1), 24], [...W(...F2), 24], ...CAFE.map(c => [...W(...c), 13]), [...W(...PADEL), 16], [...W(-90, 31), 10], [...W(-20, 36), 10]]);
 }
 export default site => {

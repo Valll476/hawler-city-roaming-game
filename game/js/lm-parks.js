@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import O from './shapes.js';
 import { ground, nearest, city } from './city.js';
-import { solid, clear, propGeo, pbox, cyl, mats, inst } from './world.js';
+import { solid, clear, propGeo, pbox, cyl, mats, inst, roseBush } from './world.js';
 import { squad } from './people.js';
 import { C, PAL, mul, mix, TAU, GLASS, SEATS, PANELS, WATER, FALLS, LAWN, GLOW, CHASE, FLOOD, STONE, ORNATE, BRICK, curve, oval, grow, centre, bounds, longest, inside, jets, rnd } from './kit.js';
 import { part, pools, crowd, rider, footprint, palm, rock, falls, ferris, coaster, ship, chairs, carousel, flume, slides, helix, shades, gate, DINO, PAINT } from './lm-fun.js';
@@ -144,8 +144,8 @@ function boats(R, n, o) {
 }
 function* roses(k, s) { // the round garden: rings of flowers between the paths
   const cx = -2130, cz = -57, Q = {}, L = [], r = rnd(6), H = ['#d8324a', '#f2c230', '#f4f0e8', '#d6417f', '#e2702b', '#8a4fb0', '#d8324a', '#f6a5b8']; for (let j = 0; j < 9; j++) { const R = 22 + j * 9.4, n = Math.round(R * 2.1); for (let i = 0; i < n; i++) { const a = i / n * TAU, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R; if (Math.floor(i / n * 16) % 4 === 3 && j % 2) continue; const N = nearest(x, z, 12, null, Q); if (N.e >= 0 && N.d < city.w[N.e] + 1.4) continue; L.push([x + (r() - .5) * .5, 0, z + (r() - .5) * .5, r() * 6, .8 + r() * .45, H[j % 8]]); if (R < 62) L.push([x + Math.cos(a) * 1.7 + (r() - .5) * .4, 0, z + Math.sin(a) * 1.7 + (r() - .5) * .4, r() * 6, .7 + r() * .4, H[(j + 2) % 8]]); } if (j % 3 === 2) yield; }
-  const g = propGeo(G => { cyl(G, 0, 0, 0, .95, .8, .5, [.20, .36, .13], 7); for (let i = 0; i < 5; i++) { const a = i * 1.57; pbox(G, Math.cos(a) * .52 * (i ? 1 : 0), .48, Math.sin(a) * .52 * (i ? 1 : 0), .28, .22 + (i % 2) * .08, .28, [1, 1, 1], 1); } }); const m = inst(g, mats.prop, L, true); m.receiveShadow = true; s.add(m);
-  k.at(cx, 0, cz); k.turn(0, 0, 0, [[9, 0], [9, .6], [8.4, .62], [8.4, .35]], PAL.stone, 28); k.lid(oval(0, 0, 8.4, 8.4, 28), .36, C('#3f97ad'), { k: WATER, s: .8, H: 400 }); k.turn(0, 0, 0, [[.9, .3], [.7, 1.4], [.5, 2.4], [2.6, 3], [2.7, 3.2], [.4, 3.1], [.35, 4.2], [1.4, 4.6], [1.45, 4.75], [.2, 4.7], [.02, 5.6]], WHITE, 18, FLOOD); s.add(jets([[cx, 5.4, cz, 2.6, 0, .1], ...Array.from({ length: 10 }, (_, i) => [cx + Math.cos(i * .628) * 6.4, .3, cz + Math.sin(i * .628) * 6.4, 3, i * .7, i / 10])])); pools(s, [[cx, cz, 16]]);
+  const m = inst(roseBush(), mats.leaf, L, true); m.receiveShadow = true; s.add(m);
+  k.at(cx, 0, cz); k.turn(0, 0, 0, [[9.3, 0], [9.3, .12], [8.95, .16], [8.9, .46], [9.12, .52], [9.12, .62], [9.02, .66], [8.42, .66], [8.36, .62], [8.4, .3]], PAL.stone, 56); k.lid(oval(0, 0, 8.4, 8.4, 56), .36, C('#3f97ad'), { k: WATER, s: .8, H: 400 }); k.turn(0, 0, 0, [[1.3, .3], [1.3, .62], [1.05, .7], [.72, .95], [.5, 1.5], [.46, 1.95], [.62, 2.2], [.5, 2.32], [.9, 2.46], [1.9, 2.72], [2.6, 3.02], [2.74, 3.14], [2.7, 3.24], [2.5, 3.2], [1.5, 3.02], [.42, 2.98], [.3, 3.3], [.26, 3.9], [.4, 4.1], [.3, 4.2], [.8, 4.36], [1.4, 4.6], [1.47, 4.72], [1.4, 4.78], [.7, 4.66], [.2, 4.64], [.14, 5.1], [.24, 5.26], [.14, 5.44], [.02, 5.7]], WHITE, 32, FLOOD); s.add(jets([[cx, 5.4, cz, 2.6, 0, .1], ...Array.from({ length: 10 }, (_, i) => [cx + Math.cos(i * .628) * 6.4, .3, cz + Math.sin(i * .628) * 6.4, 3, i * .7, i / 10])])); pools(s, [[cx, cz, 16]]);
 }
 
 // ---------------------------------------------------------------- water parks

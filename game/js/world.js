@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { walks, loadWalks, walkGeos, onWalk } from './walks.js';
 import { fromTop, city, text, ground, near, edgesNear, nearest, degree, at, outside, MOUND } from './city.js';
-import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat, shadeMat } from './mats.js';
+import { U, groundMat, moundMat, roadMat, buildMat, propMat, poolMat, signMat, shadeMat, leafShade, lowDetail } from './mats.js';
 import { sunAt } from './clock.js';
 import SHAPES from './shapes.js';
 
@@ -60,9 +60,9 @@ function mixTime(k) { aim(); toward(L, G, k); U.uSkyA.value.copy(L.bg); U.uSkyB.
 let plane;
 export function initWorld(renderer) {
   world.r = renderer;
-  Object.assign(M, { ground: groundMat(false), area: groundMat(true), mound: moundMat(), road: roadMat(false), walk: roadMat(true), bld: buildMat(), prop: propMat(), propCut: propMat({ cut: true }), leaf: propMat({ cut: true, leaf: 1 }), palm: propMat({ cut: true, leaf: 2, side: T.DoubleSide }), propLit: propMat({ lit: true }) });
+  Object.assign(M, { ground: groundMat(false), area: groundMat(true), mound: moundMat(), road: roadMat(false), walk: roadMat(true), bld: buildMat(), prop: propMat(), propCut: propMat({ cut: true }), leaf: propMat({ cut: true, leaf: 1, side: T.DoubleSide }), palm: propMat({ cut: true, leaf: 2, side: T.DoubleSide }), propLit: propMat({ lit: true }) });
   M.mask = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilZPass: T.ReplaceStencilOp });
-  M.wall = roadMat(false, true); M.wall.side = T.DoubleSide;
+  M.wall = roadMat(false, true); M.wall.side = T.DoubleSide; M.leaf.shadowSide = T.FrontSide; // one side of a leaf is enough for its shadow
   scene.add(sun, sun.target, hemi); sun.castShadow = true; sun.shadow.mapSize.set(world.shadow, world.shadow); sun.shadow.bias = -.0006; sun.shadow.normalBias = .35;
   // in 150 m squares and pushed back a little: as two giant triangles its depth was rounded so badly that whole streets sank into it from some angles
   M.ground.polygonOffset = true; M.ground.polygonOffsetFactor = 1; M.ground.polygonOffsetUnits = 4;
@@ -291,32 +291,43 @@ export function pbox(G, x, y, z, a, h, b, c, P = 0) { // centre x,z base y half-
   const F = [[[0, 1, 0], [[-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]]], [[0, 0, 1], [[-a, 0, b], [a, 0, b], [a, h, b], [-a, h, b]]], [[0, 0, -1], [[a, 0, -b], [-a, 0, -b], [-a, h, -b], [a, h, -b]]], [[1, 0, 0], [[a, 0, b], [a, 0, -b], [a, h, -b], [a, h, b]]], [[-1, 0, 0], [[-a, 0, -b], [-a, 0, b], [-a, h, b], [-a, h, -b]]]];
   for (const [n, q] of F) { const v = G.n; for (const p of q) G.v({ p: [x + p[0], y + p[1], z + p[2]], n, aC: c, aP: [P] }); G.quad(v, v + 1, v + 2, v + 3); }
 }
-function blob(G, x, y, z, r, sy, c, s) { // lumpy low-poly ball
-  const R = rnd(s), I = new T.IcosahedronGeometry(1, 1), p = I.attributes.position, jit = new Map();
+function blob(G, x, y, z, r, sy, c, s, fine = 1) { // lumpy low-poly ball
+  const R = rnd(s), I = new T.IcosahedronGeometry(fine ? 1 : 1.12, fine), p = I.attributes.position, jit = new Map();
   for (let i = 0; i < p.count; i += 3) {
     const q = [0, 1, 2].map(k => { const a = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)], key = a.map(v => v.toFixed(2)).join(); if (!jit.has(key)) jit.set(key, .82 + R() * .34); const m = jit.get(key) * r; return [x + a[0] * m, y + a[1] * m * sy, z + a[2] * m]; });
     const v = G.n; for (const w of q) { const nx = w[0] - x, ny = (w[1] - y) / sy + r * .25, nz = w[2] - z, l = Math.hypot(nx, ny, nz), sh = .62 + .5 * Math.max(0, (w[1] - y) / (r * sy)); G.v({ p: w, n: [nx / l, ny / l, nz / l], aC: [c[0] * sh, c[1] * sh, c[2] * sh], aP: [1] }); } G.tri(v, v + 1, v + 2);
   }
 }
 function cyl(G, x, y, z, r0, r1, h, c, seg = 6, P = 0) { for (let i = 0; i < seg; i++) { const a = i / seg * 6.2832, b = (i + 1) / seg * 6.2832, v = G.n; for (const [t, r, yy] of [[a, r1, h], [a, r0, 0], [b, r0, 0], [b, r1, h]]) G.v({ p: [x + Math.cos(t) * r, y + yy, z - Math.sin(t) * r], n: [Math.cos(t), 0, -Math.sin(t)], aC: c, aP: [P] }); G.quad(v, v + 1, v + 2, v + 3); } }
-const BARK = lin('#6b5238'); let treeG, lampG, poolG;
+// a trunk or a branch through points [x, y, z, radius]
+function limb(G, L, c, P, seg) { const v = G.n; for (let i = 0; i < L.length; i++) { const p = L[i], a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t); t.forEach((e, k) => t[k] = e / l); const h = Math.hypot(t[1], t[0]) || 1, s = [t[1] / h, -t[0] / h, 0], w = [-s[1] * t[2], s[0] * t[2], s[1] * t[0] - s[0] * t[1]]; for (let k = 0; k <= seg; k++) { const q = k / seg * 6.2832, n = [0, 1, 2].map(e => s[e] * Math.cos(q) + w[e] * Math.sin(q)); G.v({ p: [0, 1, 2].map(e => p[e] + n[e] * p[3]), n, aC: c, aP: [P] }); } } for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < seg; k++) { const a = v + i * (seg + 1) + k, b = a + seg + 1; G.quad(a, b, b + 1, a + 1); } }
+// sprays of leaves that stand out of a crown made of balls [x, y, z, radius, flatness]
+function sprays(G, B, n, P, seed, size) { const R = rnd(seed); for (let i = 0, g = 0; i < n && g < 900; g++) { const b = B[g % B.length], t = R() * 6.2832, u = R() * 1.5 - .5, h = Math.sqrt(1 - u * u), d = [Math.cos(t) * h, u, Math.sin(t) * h], p = [b[0] + d[0] * b[3], b[1] + d[1] * b[3] * b[4], b[2] + d[2] * b[3]]; if (B.some(q => q !== b && Math.hypot(p[0] - q[0], (p[1] - q[1]) / q[4], p[2] - q[2]) < q[3] * .93)) continue; i++;
+    const e = [R() - .5, R() - .5, R() - .5], k = e[0] * d[0] + e[1] * d[1] + e[2] * d[2], a = e.map((x, j) => x - d[j] * k), al = Math.hypot(...a) || 1; a.forEach((x, j) => a[j] = x / al); const c = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]], f = .55 + R() * .5, o = d.map((x, j) => x * f + c[j] * (1 - f * f * .8)), ol = Math.hypot(...o), s = size * (.8 + R() * .5), N = [d[0], d[1] + .35, d[2]], nl = Math.hypot(...N), v = G.n, id = (g * 37 % 251) / 255; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) G.v({ p: [0, 1, 2].map(j => p[j] + a[j] * x * s + o[j] / ol * (y * .9 + .25) * s), n: N.map(x => x / nl), aC: [x > 0 ? 1 : 0, y > 0 ? 1 : 0, id], aP: [P] }); G.quad(v, v + 1, v + 2, v + 3); } }
+const BARK = lin('#6b5238'); let treeG, lampG, poolG, roseG; export const roseBush = () => roseG;
 function initTrees() {
   treeG = [
-    propGeo(G => { cyl(G, 0, 0, 0, .2, .14, 2.4, BARK); blob(G, 0, 3.6, 0, 1.9, .85, lin('#6f8f42'), 3); blob(G, .9, 3.1, .5, 1.2, .85, lin('#5f8038'), 5); blob(G, -.8, 3.2, -.6, 1.25, .85, lin('#7a9a4a'), 8); blob(G, .3, 4.7, -.4, 1.15, .8, lin('#8aab55'), 6); blob(G, -.5, 3.0, .95, 1.0, .85, lin('#658640'), 2); }),
+    propGeo(G => { // a broad street tree
+      limb(G, [[0, -.15, 0, .31], [.02, .22, .01, .20], [.06, 1.2, .05, .155], [0, 2.2, 0, .15], [-.05, 3.4, .02, .09]], BARK, 15, 6); for (const b of [[.80, 3.3, .45], [-.72, 3.4, -.52], [.18, 3.7, -.75]]) limb(G, [[0, 1.95, 0, .10], [b[0] * .45, 2.5, b[2] * .45, .085], [...b, .04]], BARK, 15, 4);
+      const L = [[0, 3.6, 0, 1.65, '#5d7d36', 3], [.95, 3.1, .5, 1.12, '#517030', 5], [-.85, 3.25, -.6, 1.2, '#66863e', 8], [.25, 4.65, -.35, 1.12, '#76974a', 6]]; L.forEach(([x, y, z, q, c, s], i) => blob(G, x, y, z, q, .85, lin(c), s, i ? 0 : 1)); sprays(G, L.map(l => [l[0], l[1], l[2], l[3], .85]), 62, 10, 21, .60); }),
     propGeo(G => { // cypress: one tall flame
-      cyl(G, 0, 0, 0, .16, .12, 1.1, BARK, 5); const c = lin('#5c7a45'), Q = [[.75, .25], [1.1, .72], [1.9, 1.0], [3.1, 1.08], [4.4, .94], [5.7, .66], [6.8, .34], [7.7, .04]], n = 9, v = G.n, R = rnd(11);
-      Q.forEach(([y, r], i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], sl = -(b[1] - a[1]) / (b[0] - a[0]); for (let k = 0; k <= n; k++) { const t = (k % n) / n * 6.2832, q = r * (k === n ? 1 : .92 + R() * .16), l = Math.hypot(1, sl), s = .62 + .06 * i; G.v({ p: [Math.cos(t) * q, y, Math.sin(t) * q], n: [Math.cos(t) / l, sl / l, Math.sin(t) / l], aC: [c[0] * s, c[1] * s, c[2] * s], aP: [1] }); } });
+      cyl(G, 0, 0, 0, .16, .12, 1.1, BARK, 5, 15); const c = lin('#55733f'), Q = [[.62, .16], [.95, .66], [1.7, .98], [3.0, 1.06], [4.4, .93], [5.7, .66], [6.8, .35], [7.9, .03]], n = 10, v = G.n, R = rnd(11);
+      Q.forEach(([y, r], i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], sl = -(b[1] - a[1]) / (b[0] - a[0]); for (let k = 0; k <= n; k++) { const t = (k % n) / n * 6.2832 + i * .3, q = r * (k === n ? 1 : .90 + R() * .2), l = Math.hypot(1, sl), s = .62 + .07 * i; G.v({ p: [Math.cos(t) * q, y, Math.sin(t) * q], n: [Math.cos(t) / l, sl / l, Math.sin(t) / l], aC: [c[0] * s, c[1] * s, c[2] * s], aP: [13] }); } });
       for (let i = 0; i < Q.length - 1; i++) for (let k = 0; k < n; k++) { const a = v + i * (n + 1) + k; G.quad(a, a + n + 1, a + n + 2, a + 1); }
     }),
     propGeo(G => { // date palm
-      cyl(G, 0, 0, 0, .28, .2, 6, lin('#8a6d4a'), 7); const c = lin('#6d8f3e');
-      for (let i = 0; i < 16; i++) { // the fronds: bent strips, folded along the rib; the shader cuts them into leaflets
-        const r = i & 1, a = i / 16 * 6.2832, ca = Math.cos(a), sa = Math.sin(a), up = r ? 1.55 : .85, len = r ? 2.35 : 3.0, N = 6, v = G.n;
+      limb(G, [[0, -.1, 0, .40], [0, .3, 0, .27], [.05, 2.6, .03, .21], [.02, 5.0, 0, .22], [0, 5.75, 0, .30], [0, 6.05, 0, .12]], lin('#8a6d4a'), 0, 6); const c = lin('#6d8f3e'); { const d = lin('#8d7440'); for (let i = 0; i < 7; i++) { const a = i * .898 + .2, ca = Math.cos(a), sa = Math.sin(a), v = G.n; for (let k = 0; k <= 2; k++) { const t = k / 2, x = .2 + 1.05 * t - .35 * t * t, y = 5.85 - 1.7 * t * t - .1 * t, w = .07 + .22 * Math.sin(Math.PI * (.15 + t * .8)); for (const o of [-1, 0, 1]) G.v({ p: [ca * x - sa * o * w, y - Math.abs(o) * .05, sa * x + ca * o * w], n: [ca * .8, .5, sa * .8], aC: d, aP: [1] }); } for (let k = 0; k < 2; k++) for (const o of [0, 1]) { const q = v + k * 3 + o; G.quad(q, q + 1, q + 4, q + 3); } } } // last year's fronds hang down
+      for (let i = 0; i < 20; i++) { // the fronds: bent strips, folded along the rib; the shader cuts them into leaflets
+        const r = i & 1, a = i / 20 * 6.2832 + (i % 3) * .06, ca = Math.cos(a), sa = Math.sin(a), up = r ? 1.6 + (i % 4) * .12 : .8 + (i % 3) * .14, len = r ? 2.35 : 3.0 + (i % 5) * .06, N = 5, v = G.n;
         for (let k = 0; k <= N; k++) { const t = .03 + .97 * k / N, x = len * t * (1 - .12 * t), y = 6 + up * Math.sin(t * 2.5) * .9 - t * t * (r ? 1.0 : 1.6), w = Math.min(x * .19, .08 + .62 * Math.sin(Math.PI * Math.min(1, .12 + t * .86))), s = .66 + .42 * t; for (const o of [-1, 0, 1]) { const px = x + Math.abs(o) * w * .1, z = o * w; G.v({ p: [ca * px - sa * z, y - Math.abs(o) * w * .42, sa * px + ca * z], n: [-sa * o * .38 + ca * .1, .9, ca * o * .38 + sa * .1], aC: [c[0] * s, c[1] * s, c[2] * s], aP: [1] }); } }
         for (let k = 0; k < N; k++) for (const o of [0, 1]) { const q = v + k * 3 + o; G.quad(q, q + 1, q + 4, q + 3); }
       }
       for (let i = 0; i < 5; i++) { const a = i * 1.257; pbox(G, Math.cos(a) * .3, 5.55, Math.sin(a) * .3, .09, .34, .09, lin('#a8662a')); } // dates
-    })];
+    }),
+    propGeo(G => { // a pine: tiers of needles round a tall trunk
+      limb(G, [[0, -.15, 0, .30], [.02, .25, 0, .20], [.10, 2.2, .05, .16], [-.05, 4.6, -.04, .10], [0, 6.9, 0, .04]], lin('#7a5a42'), 15, 6); const L = [[.1, 3.0, 0, 1.55, '#41602f', 3], [.3, 4.2, .15, 1.32, '#466634', 5], [-.25, 5.35, -.12, 1.05, '#4c6d38', 8], [0, 6.75, 0, .66, '#55773e', 6]], F = [.42, .46, .5, .95]; L.forEach(([x, y, z, q, c, s], i) => blob(G, x, y, z, q, F[i], lin(c), s, i ? 0 : 1)); for (const [a, y] of [[.6, 2.5], [2.9, 2.7], [4.7, 2.4], [1.8, 3.7]]) limb(G, [[0, y, 0, .06], [Math.cos(a) * 1.1, y + .35, Math.sin(a) * 1.1, .025]], lin('#7a5a42'), 15, 4); sprays(G, L.map((l, i) => [l[0], l[1], l[2], l[3], F[i]]), 64, 11, 33, .50); })];
+  // a rose bush; every head of it takes the colour given to the plant
+  roseG = propGeo(G => { const n = 8, m = 4, v = G.n, R = rnd(4); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const t = (i % n) / n * 6.2832, e = -.25 + 1.82 * j / m, q = .95 * Math.cos(Math.min(e, 1.5708)) * (j === m ? 0 : .9 + ((i % n) * 7 % 5) * .05), y = .16 + .62 * Math.sin(e); G.v({ p: [Math.cos(t) * q, y, -Math.sin(t) * q], n: [Math.cos(t) * Math.cos(e), .25 + Math.sin(e) * .9, -Math.sin(t) * Math.cos(e)], aC: [1, 1, 1], aP: [14] }); } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = v + j * (n + 1) + i, b = a + n + 1; G.tri(a, a + 1, b + 1); if (j < m - 1) G.tri(a, b + 1, b); } });
   lampG = propGeo(G => { const c = lin('#8a8d8f'); cyl(G, 0, 0, 0, .1, .07, 8, c, 5); pbox(G, 0, 7.9, .95, .05, .09, 1, c); pbox(G, 0, 7.8, 1.85, .16, .1, .4, [1, .88, .62], 2); });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); g.setAttribute('aQ', new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
   g.setAttribute('aC', new T.BufferAttribute(new Float32Array(Array(4).fill([1, .66, .3]).flat().map(v => v * .55)), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); poolG = g;
@@ -334,9 +345,9 @@ export function dryIn(cx, cz) { const x0 = cx * CH, z0 = cz * CH, wet = world.ba
 // keep trees and picnics off a place: an outline, or a path with room d on both sides
 export function clear(R, d) { const g = d || 0, X = R.map(p => p[0]), Z = R.map(p => p[1]), a = { x0: Math.min(...X) - g, x1: Math.max(...X) + g, y0: -Math.max(...Z) - g, y1: -Math.min(...Z) + g, holes: [] }; if (d) a.near = (x, z) => { for (const p of R) if (Math.abs(p[0] - x) < d && Math.abs(p[1] - z) < d && Math.hypot(p[0] - x, p[1] - z) < d) return true; return false; }; else a.ring = R.map(p => ({ x: p[0], y: -p[1] })); world.bare.push(a); }
 function* propMeshes(cx, cz, blds, nbr) {
-  const x0 = cx * CH, z0 = cz * CH, R = rnd(cx * 7919 + cz * 104729 + 5), tr = [[], [], []], lamps = [], pools = [], cars = [], P = {};
+  const x0 = cx * CH, z0 = cz * CH, R = rnd(cx * 7919 + cz * 104729 + 5), tr = [[], [], [], []], lamps = [], pools = [], cars = [], P = {};
   const free = (x, z, m) => { for (const b of blds) if (insideB(b, x, z, m)) return false; return true; }, off = (x, z, r) => { const q = nearest(x, z, 11, null, NRX); return q.e < 0 || q.d > city.w[q.e] + r; };
-  const TC = ['#ffffff', '#f0ffe0', '#e6e0b0', '#d8ecc0', '#fff2c8'], tree = (x, z, t, s) => tr[t].push([x, ground(x, z), z, R() * 6.28, s, TC[(R() * 5) | 0], .85 + R() * .35]);
+  const TC = ['#ffffff', '#f0ffe0', '#e6e0b0', '#d8ecc0', '#fff2c8'], tree = (x, z, t, s) => tr[t === 0 && (Math.floor(x) * 13 + Math.floor(z) * 7 & 7) < 2 ? 3 : t].push([x, ground(x, z), z, R() * 6.28, s, TC[(R() * 5) | 0], .85 + R() * .35]);
   const inC = (x, z) => x >= x0 && x < x0 + CH && z >= z0 && z < z0 + CH; let n = 0;
   const dry = dryIn(cx, cz);
   for (const p of treePts.get(cx + ',' + cz) || []) tree(p.x, p.z, R() < .7 ? 0 : 1, .8 + R() * .5);
@@ -368,7 +379,7 @@ function* propMeshes(cx, cz, blds, nbr) {
     const i0 = Math.ceil(Math.max(a.x0, x0) / 2.7), i1 = Math.min(a.x1, x0 + CH) / 2.7 - 1, j0 = Math.ceil(Math.max(-a.y1, z0) / 11 - .7), j1 = Math.min(-a.y0, z0 + CH) / 11 - .7; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (R() < .42) continue; const x = (i + .47) * 2.7, z = (j + .725) * 11; if (++n % 60 === 0) yield; if (inRing(a.ring, x - 1.2, -z - 2.6) && inRing(a.ring, x + 1.2, -z + 2.6) && inRing(a.ring, x + 1.2, -z - 2.6) && inRing(a.ring, x - 1.2, -z + 2.6) && off(x, z, 2) && free(x, z, 2.4)) bays.push([x, z]); }
   }
   const most = 230 * world.quality, keep = Math.min(1, most / (bays.length || 1)); for (const [x, z] of bays) if (R() < keep) cars.push({ x: x + (R() - .5) * .2, z: z + (R() - .5) * .5, y: ground(x, z) + .03, r: (R() < .5 ? 0 : Math.PI) + (R() - .5) * .05, t: (R() * R() * 5) | 0, c: CARCOL[(R() * CARCOL.length) | 0] }); yield;
-  const out = []; tr.forEach((l, i) => { if (l.length) { const m = inst(treeG[i], i < 2 ? M.leaf : M.palm, l, true); m.castShadow = m.receiveShadow = true; out.push(m); } }); yield;
+  const out = []; tr.forEach((l, i) => { if (l.length) { const m = inst(treeG[i], i === 2 ? M.palm : M.leaf, l, true); m.castShadow = m.receiveShadow = true; if (i !== 2 && !lowDetail.on) m.customDepthMaterial = leafShade(); out.push(m); } }); yield;
   for (const p of pools) { const x = p[0], z = p[2], r = p[4] * .6; if (Math.abs(x) > 330 || Math.abs(z) > 330) continue; const gx = (ground(x + r, z) - ground(x - r, z)) / (2 * r), gz = (ground(x, z + r) - ground(x, z - r)) / (2 * r); if (Math.abs(gx) + Math.abs(gz) > .004) { p.lean = new T.Quaternion().setFromUnitVectors(T.Object3D.DEFAULT_UP, _v.set(-gx, 1, -gz).normalize()); p[1] = Math.max(p[1], (ground(x + r, z) + ground(x - r, z) + ground(x, z + r) + ground(x, z - r)) / 4 + .22); } } // light lies on the slope
   if (lamps.length) { const m = inst(lampG, M.prop, lamps); out.push(m); const p = inst(poolG, poolMat, pools); p.renderOrder = 3; p.userData.pool = true; out.push(p); }
   if (cars.length && world.carGeo) for (let t = 0; t < 5; t++) { const l = cars.filter(c => c.t === t); if (l.length) { const m = inst(world.carGeo[t], world.carMat[t], l.map(c => [c.x, c.y, c.z, c.r, 1, c.c]), true); m.castShadow = m.receiveShadow = true; out.push(m); } }
@@ -477,7 +488,7 @@ export function updateWorld(x, z, R, dt, budget = 5, sh) { // sh: [x, z, R], whe
   // motion
   const t = U.uTime.value += dt; if (flagM && flags.some(f => Math.hypot(x - f[0], z - f[1]) < 900)) { const a = flagM.geometry.attributes.position, b = flagM.userData.p; for (let i = 0; i < a.count; i++) { const u = b[i * 3], k = u / 21; a.array[i * 3 + 2] = Math.sin(u * .55 - t * 4.2) * 1.5 * k; a.array[i * 3 + 1] = b[i * 3 + 1] + Math.sin(u * .4 - t * 3) * .5 * k; } a.needsUpdate = true; flagM.geometry.computeVertexNormals(); }
 }
-const shared = g => g === lampG || g === poolG || g === shadeG || treeG.includes(g) || (world.carGeo && world.carGeo.includes(g));
+const shared = g => g === lampG || g === roseG || g === poolG || g === shadeG || treeG.includes(g) || (world.carGeo && world.carGeo.includes(g));
 export function buildingsNear(x, z, r, out) { out.length = 0; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = world.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const b of c.blds) if (b.k !== 8 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) out.push(b); } return out; }
 export function parkedNear(x, z, r, out) { out.length = 0; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = world.chunks.get((cx + i) + ',' + (cz + j)); if (c) for (const p of c.cars) if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r) out.push(p); } return out; }
 export { M as mats, scene, solids, lin, cyl, poolG as poolGeo, shadeG as shadeGeo, Geo, PS, rnd, insideB, inRing, CH, blob };

@@ -49,7 +49,7 @@ function* bridge(k, s, [H, roof, , posts], D, ST, seed) {
   pools(s, G);
   // people on their way over
   const n = 3 + (seed % 3), men = Array.from({ length: n }, () => ({ v: (.95 + r() * .5) * (r() < .5 ? -1 : 1), s: r() * p.L, o: (r() - .5) * 1.3, w: r() * 6 })), m = folk(s, men.map(() => [0, 0])), M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), one = new T.Vector3(1, 1, 1), UP = new T.Vector3(0, 1, 0);
-  s.tick = (t, dt) => { men.forEach((q, i) => { q.s += q.v * dt; if (q.s < 0 || q.s > p.L) { q.v = -q.v; q.s = Math.max(0, Math.min(p.L, q.s)); } const [x, z, dx, dz] = p.at(q.s), d = Math.sign(q.v); M.compose(V.set(x - dz * q.o, H + Math.abs(Math.sin(t * 5 + q.w)) * .035, z + dx * q.o), Q.setFromAxisAngle(UP, Math.atan2(dx * d, dz * d)), one); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; }; s.tick(0, 0); m.computeBoundingSphere(); m.frustumCulled = false;
+  s.tick = (t, dt) => { men.forEach((q, i) => { q.s += q.v * dt; if (q.s < 0 || q.s > p.L) { q.v = -q.v; q.s = Math.max(0, Math.min(p.L, q.s)); } const [x, z, dx, dz] = p.at(q.s), d = Math.sign(q.v); M.compose(V.set(x - dz * q.o, H + Math.abs(Math.sin(t * 5 + q.w)) * .035, z + dx * q.o), Q.setFromAxisAngle(UP, Math.atan2(dx * d, dz * d)), one); m.move(i, M); }); }; s.tick(0, 0); for (const g of m.M) { g.computeBoundingSphere(); g.frustumCulled = false; }
 }
 
 export default site => SPANS.forEach((B, i) => {

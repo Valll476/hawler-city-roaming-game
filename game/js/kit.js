@@ -8,7 +8,7 @@ export const TAU = 6.283185307, BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
 export const C = lin, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 // wall and roof patterns, see mats.js
 export const BRICK = 11, ORNATE = 12, GLASS = 13, STONE = 14, VAULT = 15, FLATS = 16, PANELS = 17, SEATS = 18, TILED = 19, LIT = 20, SHOPS = 2, WATER = 21, FALLS = 22, LAWN = 23, ROCK = { k: 29, H: -1 }, SHEETS = { k: 26, H: -1 }, FLOOD = { k: 20, s: 0, H: 400 };
-export const GLOW = -2, CHASE = -3;
+export const GLOW = -2, CHASE = -3, BLOOM = { k: 37, H: -1 };
 export const PAL = { brick: C('#c9a06c'), brickD: C('#a87f50'), pale: C('#dccaa4'), stone: C('#d8ccb2'), white: C('#eeeae0'), dark: C('#2a2623'), gold: C('#d0a03a'), turq: C('#2b8d96'), steel: C('#a9afb3'), roof: C('#8d7f6c'), warm: [1, .62, .25], red: C('#c1272d'), green: C('#4c7a3a'), water: C('#4aa7bf'), bronze: C('#5a4630'), path: C('#c9b592') };
 
 // what a plain flat top is made of when nobody says: grass, paving near the ground, slabs or sheets on a roof; 20 leaves it plain
@@ -127,7 +127,7 @@ export class Kit extends Geo {
     } return this;
   }
   // rounded lump, for rocks, bodies, bushes
-  ball(u, y, v, a, h, b, c, o, seg = 10) { const G = plain(o) && plant(c), n = 6, k0 = this.n, O = this.W(u, y, v); for (let j = 0; j <= n; j++) { const e = -Math.PI / 2 + Math.PI * j / n; for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, x = Math.cos(e) * Math.cos(t), yy = Math.sin(e), z = Math.cos(e) * Math.sin(t), nx = x / a, ny = yy / h, nz = z / b, l = Math.hypot(nx, ny, nz) || 1; this.put(O[0] + (x * a) * this.co - (z * b) * this.si, O[1] + yy * h, O[2] + (x * a) * this.si + (z * b) * this.co, (nx * this.co - nz * this.si) / l, ny / l, (nx * this.si + nz * this.co) / l, c, 0, 0, G ? 31 : 20, 0, typeof o === 'number' ? o : -1); if (i && j) { const w = k0 + j * (seg + 1) + i, d = w - seg - 1; this.quad(d - 1, w - 1, w, d); } } } return this; }
+  ball(u, y, v, a, h, b, c, o, seg = 10) { const G = plain(o) && plant(c), n = 6, k0 = this.n, O = this.W(u, y, v); for (let j = 0; j <= n; j++) { const e = -Math.PI / 2 + Math.PI * j / n; for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, x = Math.cos(e) * Math.cos(t), yy = Math.sin(e), z = Math.cos(e) * Math.sin(t), nx = x / a, ny = yy / h, nz = z / b, l = Math.hypot(nx, ny, nz) || 1; this.put(O[0] + (x * a) * this.co - (z * b) * this.si, O[1] + yy * h, O[2] + (x * a) * this.si + (z * b) * this.co, (nx * this.co - nz * this.si) / l, ny / l, (nx * this.si + nz * this.co) / l, c, 0, 0, o && o.k ? o.k : G ? 31 : 20, 0, typeof o === 'number' ? o : -1); if (i && j) { const w = k0 + j * (seg + 1) + i, d = w - seg - 1; this.quad(d - 1, w - 1, w, d); } } } return this; }
   // bend, lean or stretch everything written since vertex i0: f(p) changes [x, y, z] in place
   warp(i0, f) { const A = this.a.p, p = [0, 0, 0]; for (let i = i0; i < this.n; i++) { p[0] = A[i * 3]; p[1] = A[i * 3 + 1]; p[2] = A[i * 3 + 2]; f(p); A[i * 3] = p[0]; A[i * 3 + 1] = p[1]; A[i * 3 + 2] = p[2]; } return this; }
   // a sign from the painted sheet, centred at u, y, v, facing local direction a (0 = towards you), w metres wide;  tilt leans it back
