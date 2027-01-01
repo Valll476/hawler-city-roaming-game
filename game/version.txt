@@ -1,4 +1,4 @@
-2f2cf70aff
+c5bef5222c
 js/version.js
 js/audio.js
 js/cars.js
@@ -21,6 +21,7 @@ js/lm-forms.js
 js/lm-fun.js
 js/lm-grand.js
 js/lm-greens.js
+js/lm-malls.js
 js/lm-palace.js
 js/lm-parks.js
 js/lm-real.js

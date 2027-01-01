@@ -51,13 +51,6 @@ export function* mall(k, R, H, name, c, o = {}) {
   const gate = (e, w, big) => { const h = H + (big ? 4 : 1.6); k.at(e.x, 0, e.z, e.a); k.box(0, 0, 0, w, 3.4, h, C('#86b3c4'), 0, { k: GLASS, s: .5, H: 400, tc: WHITE }); for (const u of [-1, 1]) k.box(u * w, 0, .4, 1.1, 3.8, h + .8, acc, 0, FLOOD); k.box(0, h, .3, w + 1.1, 3.8, .9, acc, 0, FLOOD); k.box(0, 4.6, 5.4, w * .8, 2.6, .4, WHITE); for (const u of [-.72, .72]) k.box(u * w, 0, 7.2, .22, .22, 4.6, WHITE); k.box(0, h - 5.2, 3.62, Math.min(w - 1.5, 10.5), .1, 4.4, big ? mix(c, WHITE, .6) : WHITE); k.sign(name, 0, h - 3, 3.8, Math.min(2 * w - 4, 18)); k.at(0, 0, 0); };
   gate(f, Math.min(13, f.l * .28), 1); const g = front(R, f.i); if (g && g.l > 30) gate(g, Math.min(9, g.l * .2), 0);
 }
-function* gulan(k) {
-  yield* mall(k, B.gm, 15, 'gulan', C('#ddd8cd'), { acc: C('#c2366e'), s: .55, w: 6, v: 0, cross: [30], m: 34 }); k.at(0, 0, 0); for (const n of ['g1', 'g2']) { const R = B[n], H = tallOf(150), I = grow(R, -.6); k.ring(I, 14, H, C('#6c98ab'), { k: GLASS, s: n === 'g1' ? .35 : .7, H: 400 }).lid(I, H - .8, C('#8d8a82')); k.slabs(I, 14, H - 2, 3.4, .75, .3, WHITE); k.slabs(I, H - .3, H - .3, 1, 1.1, 1.4, WHITE, FLOOD); machines(k, grow(R, -4), H - .8, 5, 9); const [x, z] = R[Math.round(R.length * .75)]; beacon(k, ...((q => [q[0], H - .8, q[1]])(I[2])), 8); yield; } const R = B.gx; k.ring(R, 14, 24, C('#ddd8cd'), { k: PANELS, s: .2, H: 24, bay: 12 }).lid(R, 23.4, C('#a39c8e')).slabs(R, 23.4, 23.4, 1, .5, .9, WHITE);
-}
-
 export default site => {
-  const m = (n, H, sign, c, o) => { const R = B[n], [x, z, a, b] = bounds(R); site(x, z, Math.hypot(a, b), function* (k) { yield* mall(k, R, H, sign, C(c), o); }); };
   site(-2754, 1008, 90, justice, 'Justice Tower', 90); site(-2990, -940, 50, marriott, 'Marriott Hotel', 88);
-  { const [x, z, a, b] = bounds(B.gm); site(x, z, Math.hypot(a, b), gulan, 'Gulan Mall', 24); }
-  m('gmj', 17, 'gmajidi', '#e6dbc2', { acc: C('#a57a24'), s: .7, w: 7, m: 30, dome: 13 }); m('meg', 15, 'mega', '#dcd8d0', { acc: C('#d5541f'), s: .5, m: 12 }); m('tab', 14, 'tablo', '#e2ddd3', { acc: C('#6d3a96'), s: .65, m: 12 }); m('ank', 13, 'ankawa', '#dfd9ca', { acc: C('#1f7f5e'), s: .25, w: 4.5, m: 9 });
 };

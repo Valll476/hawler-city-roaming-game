@@ -7,7 +7,7 @@ import { signMat, jetMat, lowDetail } from './mats.js';
 export const TAU = 6.283185307, BS = { p: 3, n: 3, c: 3, aB: 4, aH: 1 };
 export const C = lin, mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 // wall and roof patterns, see mats.js
-export const BRICK = 11, ORNATE = 12, GLASS = 13, STONE = 14, VAULT = 15, FLATS = 16, PANELS = 17, SEATS = 18, TILED = 19, LIT = 20, SHOPS = 2, WATER = 21, FALLS = 22, LAWN = 23, ROCK = { k: 29, H: -1 }, SHEETS = { k: 26, H: -1 }, FLOOD = { k: 20, s: 0, H: 400 };
+export const BRICK = 11, ORNATE = 12, GLASS = 13, ATRIUM = 13.25, STONE = 14, VAULT = 15, FLATS = 16, PANELS = 17, SEATS = 18, TILED = 19, LIT = 20, SHOPS = 2, DISPLAY = 2.25, WATER = 21, FALLS = 22, LAWN = 23, ROCK = { k: 29, H: -1 }, SHEETS = { k: 26, H: -1 }, FLOOD = { k: 20, s: 0, H: 400 };
 export const GLOW = -2, CHASE = -3, BLOOM = { k: 37, H: -1 };
 export const PAL = { brick: C('#c9a06c'), brickD: C('#a87f50'), pale: C('#dccaa4'), stone: C('#d8ccb2'), white: C('#eeeae0'), dark: C('#2a2623'), gold: C('#d0a03a'), turq: C('#2b8d96'), steel: C('#a9afb3'), roof: C('#8d7f6c'), warm: [1, .62, .25], red: C('#c1272d'), green: C('#4c7a3a'), water: C('#4aa7bf'), bronze: C('#5a4630'), path: C('#c9b592') };
 
@@ -130,10 +130,14 @@ export class Kit extends Geo {
   ball(u, y, v, a, h, b, c, o, seg = 10) { const G = plain(o) && plant(c), n = 6, k0 = this.n, O = this.W(u, y, v); for (let j = 0; j <= n; j++) { const e = -Math.PI / 2 + Math.PI * j / n; for (let i = 0; i <= seg; i++) { const t = i / seg * TAU, x = Math.cos(e) * Math.cos(t), yy = Math.sin(e), z = Math.cos(e) * Math.sin(t), nx = x / a, ny = yy / h, nz = z / b, l = Math.hypot(nx, ny, nz) || 1; this.put(O[0] + (x * a) * this.co - (z * b) * this.si, O[1] + yy * h, O[2] + (x * a) * this.si + (z * b) * this.co, (nx * this.co - nz * this.si) / l, ny / l, (nx * this.si + nz * this.co) / l, c, 0, 0, o && o.k ? o.k : G ? 31 : 20, 0, typeof o === 'number' ? o : -1); if (i && j) { const w = k0 + j * (seg + 1) + i, d = w - seg - 1; this.quad(d - 1, w - 1, w, d); } } } return this; }
   // bend, lean or stretch everything written since vertex i0: f(p) changes [x, y, z] in place
   warp(i0, f) { const A = this.a.p, p = [0, 0, 0]; for (let i = i0; i < this.n; i++) { p[0] = A[i * 3]; p[1] = A[i * 3 + 1]; p[2] = A[i * 3 + 2]; f(p); A[i * 3] = p[0]; A[i * 3 + 1] = p[1]; A[i * 3 + 2] = p[2]; } return this; }
-  // a sign from the painted sheet, centred at u, y, v, facing local direction a (0 = towards you), w metres wide;  tilt leans it back
-  sign(name, u, y, v, w, a = 0, tilt = 0) {
-    const r = CELL[name]; if (!r) return this; const h = w * r[3] / r[2], S = this.S, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt), b = S.n, N = this.W(-sa * ct, st, ca * ct), O = [N[0] - this.x, N[1] - this.y, N[2] - this.z];
-    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = i * w / 2, q = j * h / 2; S.v({ p: this.W(u + p * ca + q * st * sa, y + q * ct, v + p * sa - q * st * ca), n: O, uv: [(r[0] + (i + 1) / 2 * r[2]) / SHEET[0], 1 - (r[1] + (1 - j) / 2 * r[3]) / SHEET[1]] }); } S.quad(b, b + 1, b + 2, b + 3); return this;
+  // A sign centred at u, y, v. Tilt leans it back; radius bends the lettering round a curved wall.
+  sign(name, u, y, v, w, a = 0, tilt = 0, radius = 0) {
+    const r = CELL[name]; if (!r) return this; const h = w * r[3] / r[2], S = this.S, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt), n = radius ? Math.ceil(w / 1.1) : 1;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, b = S.n, d = (t - .5) * w, f = radius ? d / radius : 0, p = radius ? Math.sin(f) * radius : d, z = (Math.cos(f) - 1) * radius, N = [Math.sin(f - a - this.r) * ct, st, Math.cos(f - a - this.r) * ct];
+      for (const j of [0, 1]) { const q = (j - .5) * h, l = z - q * st; S.v({ p: this.W(u + p * ca - l * sa, y + q * ct, v + p * sa + l * ca), n: N, uv: [(r[0] + t * r[2]) / SHEET[0], 1 - (r[1] + (1 - j) * r[3]) / SHEET[1]] }); }
+      if (i) S.quad(b - 2, b, b + 1, b - 1);
+    } return this;
   }
 }
 
@@ -151,8 +155,8 @@ export function curve(P, n, closed) { const c = new T.CatmullRomCurve3(P.map(p =
 // ---------------------------------------------------------------- the sheet of signs
 // name: Kurdish, English, lettering colour, board (or none)
 const SIGNS = {
-  family: ['', 'Family Mall', '#2b2f8f'], majidi: ['', 'Majidi Mall', '#a3262b'], gmajidi: ['گراند ماجیدی مۆڵ', 'GRAND MAJIDI MALL', '#b98a2c'], royal: ['ڕۆیاڵ مۆڵ', 'ROYAL MALL', '#ffffff'],
-  mega: ['مێگا مۆڵ', 'MEGA MALL', '#e2542b'], tablo: ['تابلۆ مۆڵ', 'TABLO MALL', '#7a3aa0'], ankawa: ['مۆڵی عەنکاوە', 'ANKAWA MALL', '#1f8f6a'], gulan: ['گوڵان مۆڵ', 'GULAN MALL', '#d6417f'],
+  family: ['', 'Family Mall', '#2b2f8f'], majidi: ['', 'Majidi Mall', '#a3262b'], gmajidi: ['گراند ماجیدی مۆڵ', 'GRAND MAJIDI MALL', '#c83532'], royal: ['ڕۆیاڵ مۆڵ', 'ROYAL MALL', '#ffffff'],
+  mega: ['مێگا مۆڵ', 'MEGA MALL', '#ffda69'], tablo: ['تابلۆ مۆڵ', 'TABLO MALL', '#ffe4a2'], ankawa: ['مۆڵی عەنکاوە', 'ANKAWA MALL', '#cae7ff'], gulan: ['گوڵان مۆڵ', 'GULAN MALL', '#ffedc9'],
   e1: ['', 'E1 TOWER', '#ffffff'], empire: ['ئیمپایەر', 'EMPIRE WORLD', '#f0c870'], marriott: ['', 'MARRIOTT', '#ffffff'], hotel: ['هەولێر', 'ERBIL INTERNATIONAL HOTEL', '#e2382c'],
   parl: ['پەرلەمانی کوردستان - عێراق', '', '#ffffff'], stadium: ['یاریگای فرانسۆ هەریری', 'FRANSO HARIRI STADIUM', '#ffffff', '#1f6b3f'], majland: ['ماجدی لاند', 'MAJIDI LAND', '#ffd23d', '#c2185b'], fun: ['فاملی فەن', 'FAMILY FUN', '#ffffff', '#e2542b'],
   aqua: ['ئەکوا پارک', 'AQUA PARK', '#ffffff', '#0e87b8'], tarin: ['ئەکوا تارین', 'AQUA TARIN', '#ffffff', '#0a9a8f'], qaysari: ['بازاڕی قەیسەری', 'QAYSARI BAZAAR', '#ffe2ad', '#4a2f18'], cable: ['تەلەفریکی هەولێر', 'ERBIL TELEFERIC', '#ffffff', '#b8231f'],
@@ -171,16 +175,56 @@ const MORE = {
   sky: ['سکای تاوەرز', 'SKY TOWERS', '#ffffff', '#17395c'], voyage: ['', 'VOYAGE MALL', '#ffffff', '#17395c'], zagros: ['تەلارەکانی زاگرۆس', 'ZAGROS TOWERS', '#ffe2ad'], lalav: ['شاری لالاڤ', 'LALAV CITY', '#fff1cf'], diam: ['ئیمپایەر دایمەندز', 'EMPIRE DIAMOND', '#7d5a1e'], station: ['وێستگەی هەولێر', 'ERBIL', '#ffffff', '#1b3f77'],
   hardi: ['شوشتنگەی هەردی', 'HARDI CAR WASH', '#ffffff', '#0d56a6'], safin: ['لووتکەی چیای سەفین', 'MOUNT SAFIN  1,959 m', '#ffffff', '#1c5a35'], tohawler: ['هەولێر', 'HAWLER  36 km', '#fff1cf', '#4a2f18'], toshaq: ['شەقڵاوە', 'SHAQLAWA  6 km', '#fff1cf', '#4a2f18'],
   shaqlawa: ['بەخێربێن بۆ شەقڵاوە', 'WELCOME TO SHAQLAWA', '#ffffff', '#1e6b3c'], palace: ['سەرۆکایەتیی هەرێمی کوردستان', 'KURDISTAN REGION PRESIDENCY', '#7d5a1e'],
-  london: ['', 'LONDON TOWERS', '#3b4650'], paky: ['', 'PAKY HOSPITAL', '#1f6fae'], qazi: ['مزگەوتی قازی محەمەد', '', '#0e8a4c'], club: ['', 'ERBIL SPORT CLUB', '#1d1d1b', '#efece2'], ukhw: ['زانکۆی کوردستان - هەولێر', 'University of Kurdistan Hewlêr', '#ffffff'], hawler: ['هەولێر', '', '#1c1a18'], qazig: ['مزگەوتی قازی محەمەد', '', '#8a6420'], parl2: ['برلمان كوردستان - العراق', 'Kurdistan Parliament - Iraq', '#ffffff'], familyk: ['فاملی مۆڵ', '', '#2b2f8f'], family2: ['فاملی مۆڵ', 'Family Mall', '#ffffff']
+  london: ['', 'LONDON TOWERS', '#3b4650'], paky: ['', 'PAKY HOSPITAL', '#1f6fae'], qazi: ['مزگەوتی قازی محەمەد', '', '#0e8a4c'], club: ['', 'ERBIL SPORT CLUB', '#1d1d1b', '#efece2'], ukhw: ['زانکۆی کوردستان - هەولێر', 'University of Kurdistan Hewlêr', '#ffffff'], hawler: ['هەولێر', '', '#1c1a18'], qazig: ['مزگەوتی قازی محەمەد', '', '#8a6420'], parl2: ['برلمان كوردستان - العراق', 'Kurdistan Parliament - Iraq', '#ffffff'], familyk: ['فاملی مۆڵ', '', '#2b2f8f'], family2: ['فاملی مۆڵ', 'Family Mall', '#ffffff'],
+  cafe: ['', 'CAFÉ', '#fff1d9'], home: ['', 'HOME', '#ffe7be'],
 };
 const SHEET = [2048, 1024 + 128 * Math.ceil(Object.keys(MORE).length / 4)], CELL = {}; let sheet, signM, letterM; export let jetM;
-Object.keys(SIGNS).forEach((k, i) => CELL[k] = [(i % 4) * 512, (i >> 2) * 128, 512, 128]); Object.keys(MORE).forEach((k, i) => CELL[k] = [(i % 4) * 512, 1024 + (i >> 2) * 128, 512, 128]); CELL.dial = [0, 768, 256, 256]; CELL.sun = [256, 768, 256, 256]; CELL.kur = [512, 768, 384, 256]; CELL.star = [896, 768, 128, 128]; CELL.score = [1024, 768, 512, 160]; CELL.babel = [1536, 768, 512, 128]; CELL.airport = [1536, 896, 512, 128]; CELL.divan = [1024, 928, 256, 96]; CELL.rotana = [1280, 928, 256, 96];
+Object.keys(SIGNS).forEach((k, i) => CELL[k] = [(i % 4) * 512, (i >> 2) * 128, 512, 128]); Object.keys(MORE).forEach((k, i) => CELL[k] = [(i % 4) * 512, 1024 + (i >> 2) * 128, 512, 128]); CELL.dial = [0, 768, 256, 256]; CELL.sun = [256, 768, 256, 256]; CELL.kur = [512, 768, 384, 256]; CELL.screen = [896, 768, 128, 128]; CELL.shirts = [896, 896, 84, 42]; CELL.coffee = [896, 938, 84, 42]; CELL.bags = [896, 980, 84, 42]; CELL.score = [1024, 768, 512, 160]; CELL.babel = [1536, 768, 512, 128]; CELL.airport = [1536, 896, 512, 128]; CELL.divan = [1024, 928, 256, 96]; CELL.rotana = [1280, 928, 256, 96];
+// On Ankawa Mall the two lines go on separate fascias.
+CELL.ankKu = [CELL.ankawa[0], CELL.ankawa[1], 512, 78]; CELL.ankEn = [CELL.ankawa[0], CELL.ankawa[1] + 78, 512, 50];
 function paint(cv) {
   const g = cv.getContext('2d'), k = cv.width / SHEET[0]; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, ...SHEET); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (t, f, px, w) => { g.font = f(px); const m = g.measureText(t).width; if (m > w) g.font = f(px * w / m); };
   for (const [n, [ku, en, fg, bg]] of Object.entries({ ...SIGNS, ...MORE })) {
     const [x, y, w, h] = CELL[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); if (bg) { g.fillStyle = bg; g.fillRect(x, y, w, h); g.strokeStyle = fg; g.globalAlpha = .7; g.lineWidth = 5; g.strokeRect(x + 8, y + 8, w - 16, h - 16); g.globalAlpha = 1; } g.fillStyle = fg;
     if (ku) { g.direction = 'rtl'; fit(ku, p => `800 ${p}px "Noto Kufi Arabic", "Geeza Pro", Tahoma, sans-serif`, 58, w - 48); g.fillText(ku, x + w / 2, y + h * .36); } g.direction = 'ltr'; fit(en, p => `700 ${p}px "Readex Pro", system-ui, sans-serif`, ku ? 34 : 74, w - 48); g.fillText(en, x + w / 2, y + h * (ku ? .80 : .54)); g.restore();
+  }
+  { // Grand Majidi's pierced panels. Tile the little eight-pointed rosette in the spare square.
+    const [x, y, w] = CELL.screen; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, w); g.clip();
+    g.fillStyle = '#d8d9d4'; g.fillRect(0, 0, w, w); g.strokeStyle = '#47505a'; g.lineWidth = 2.35;
+    for (const [u, v] of [[64, 64], [0, 0], [0, w], [w, w], [w, 0]]) {
+      g.save(); g.translate(u, v);
+      for (let i = 0; i < 8; i++) {
+        g.beginPath(); g.moveTo(0, 6); g.lineTo(9, 26); g.lineTo(0, 54); g.lineTo(-9, 26); g.closePath(); g.stroke();
+        g.beginPath(); g.moveTo(0, 17); g.lineTo(0, 36); g.stroke(); g.rotate(TAU / 8);
+      }
+      g.restore();
+    } g.restore();
+  }
+  { // Printed shop panels in the little strip under the rosette.
+    const [x, y] = CELL.shirts; g.save(); g.translate(x, y);
+    const oval = (x, y, a, b, r, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); };
+    const shade = (a, b, c, d) => { const f = g.createLinearGradient(a, 0, b, 0); f.addColorStop(0, c); f.addColorStop(1, d); return f; };
+    g.fillStyle = shade(0, 84, '#133947', '#548580'); g.fillRect(0, 0, 84, 42);
+    for (const [u, c, d] of [[20, '#e79658', '#9e3826'], [42, '#fff6dd', '#b7a68c'], [64, '#91d2c8', '#276b70']]) {
+      g.save(); g.translate(u, 20); g.rotate(-.17);
+      g.beginPath(); g.moveTo(-10, -13); g.lineTo(0, -15); g.lineTo(10, -13); g.lineTo(15, -5); g.lineTo(9, -2);
+      g.lineTo(9, 14); g.lineTo(-9, 14); g.lineTo(-9, -2); g.lineTo(-15, -5); g.closePath(); g.fillStyle = shade(-9, 9, c, d); g.fill();
+      g.fillStyle = '#263740'; g.beginPath(); g.arc(0, -14, 4, 0, Math.PI); g.fill(); g.fillRect(-9, -1, 18, 2); g.fillRect(2, -7, 4, 3); g.restore();
+    }
+    g.translate(0, 42); g.fillStyle = shade(0, 84, '#281c21', '#b16042'); g.fillRect(0, 0, 84, 42);
+    for (const [u, v, r] of [[16, 9, .68], [34, 16, -1], [19, 24, -.54], [28, 34, 1.1], [8, 33, .17]]) {
+      oval(u, v, 6, 3.8, r, '#ac6038'); oval(u, v, 6, .92, r, '#482a26');
+    }
+    g.fillStyle = '#fff3cf'; g.fillRect(35, 18, 16, 6);
+    for (const [r, c] of [[20, '#c9936b'], [18, '#ffeac6'], [14, '#ad7450'], [12, '#f9debb'], [10, '#733721']]) oval(58, 21, r, r, 0, c);
+    for (let j = 0; j < 4; j++) for (const d of [-1, 1]) oval(58 + d * (3 - .5 * j), 16 + j * 3, 3.8 - .45 * j, 1.45, -d * .55, '#ffeecc');
+    g.translate(0, 42); g.fillStyle = shade(0, 84, '#c68b6d', '#fde6bd'); g.fillRect(0, 0, 84, 42);
+    for (const [u, v, c, d] of [[27, 13, '#6a4137', '#222532'], [48, 19, '#d7764b', '#7a3726']]) {
+      g.strokeStyle = d; g.lineWidth = 1.9; g.beginPath(); g.arc(u, v + 2, 9, Math.PI, TAU); g.stroke();
+      oval(u, v + 21, 20, 1.5, 0, '#b06d4a'); g.fillStyle = shade(u - 15, u + 15, c, d); g.fillRect(u - 15, v, 30, 21);
+      g.fillStyle = c; g.fillRect(u - 14, v + 1, 28, 8); g.fillStyle = '#ffda8d'; g.fillRect(u - 2, v + 8, 4, 3);
+    } g.restore();
   }
   { // the clock's dial: white glass, a flower of twelve petals in the middle, heavy Roman figures
     const [x, y, w] = CELL.dial, m = w / 2; g.save(); g.translate(x + m, y + m); g.fillStyle = '#6d6a62'; g.beginPath(); g.arc(0, 0, m - 2, 0, 7); g.fill(); g.fillStyle = '#eef1ee'; g.beginPath(); g.arc(0, 0, m - 7, 0, 7); g.fill(); g.strokeStyle = '#8e938f'; g.lineWidth = 3.5; for (const r of [m - 46, 14]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
