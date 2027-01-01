@@ -56,22 +56,31 @@ export function stepLabels(dt, cam, p, view, yaw, mode = 'all') {
     }); C.sort((a, b) => a.q - b.q); E.sort((a, b) => a.q - b.q);
     const B = blocks.slice(), max = Math.max(4, Math.min(13, Math.round(W * H / 62000))), box = Math.min(W, H) * .11; let n = 0; const now = new Set(); B.push([W / 2 - box, H * .5 - box * 1.4, W / 2 + box, H * .5 + box * 1.3]);
     const tight = W < 520; 
-    const free = (x0, y0, x1, y1) => { for (const b of B) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; return true; };
-    for (const l of C) { const g = live.has(l) && !l.edge ? 0 : 5, x0 = l.sx - l.w / 2 - g, x1 = l.sx + l.w / 2 + g, y1 = l.sy + 8 + g, y0 = l.sy - l.hh - g; if (!free(x0, y0, x1, y1)) continue; B.push([x0, y0, x1, y1]); now.add(l); l.to = 0; if (++n >= max) break; }
+    const free = (x0, y0, x1, y1, own) => { for (const b of B) if (b !== own && x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false; return true; };
+    for (const l of C) { const g = live.has(l) && !l.edge ? 0 : 5, x0 = l.sx - l.w / 2 - g, x1 = l.sx + l.w / 2 + g, y1 = l.sy + 8 + g, y0 = l.sy - l.hh - g; if (!free(x0, y0, x1, y1)) continue; B.push(l.room = [x0, y0, x1, y1]); now.add(l); l.to = 0; if (++n >= max) break; }
     if (tight) B.push([W / 2 - 64, 0, W / 2 + 64, H * .5]); // on a phone the road ahead stays clear
     let m = 0; for (const l of E) { // slide along the edge until there is room
       const w = tight ? 118 : l.w + 66, h = tight ? 34 + l.lines * 18 : l.hh, ax = W / 2 - w / 2 - 8, ay = H / 2 - h / 2 - 12, k = Math.min(ax / Math.max(.001, Math.abs(l.u)), ay / Math.max(.001, Math.abs(l.f))), x = W / 2 + l.u * k, y = H / 2 - l.f * k, side = Math.abs(l.u) * ay > Math.abs(l.f) * ax * .55, X = side ? W / 2 + Math.sign(l.u) * ax : x; let ok = false;
       const tries = l.edge && live.has(l) ? [[l.ex, l.ey]] : []; for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6]) { tries.push([X, y + o * 34]); if (!side) tries.push([W / 2 + (l.u < 0 ? -1 : 1) * ax, y + Math.abs(o) * 34 * Math.sign(l.f)]); }
       if (tries[0][0] === l.ex && (Math.abs(l.ex - X) > 60 || Math.abs(l.ey - y) > 150)) tries.shift();
       for (const [a, b] of tries) { if (a < w / 2 + 4 || a > W - w / 2 - 4 || b < h / 2 + 6 || b > H - h / 2 - 6) continue; if (free(a - w / 2 - 3, b - h / 2 - 3, a + w / 2 + 3, b + h / 2 + 3)) { l.ex = a; l.ey = b; ok = true; break; } }
-      if (!ok) continue; B.push([l.ex - w / 2 - 3, l.ey - h / 2 - 3, l.ex + w / 2 + 3, l.ey + h / 2 + 3]); now.add(l); l.to = 1; if (++m >= (small ? 3 : 4)) break;
+      if (!ok) continue; B.push(l.room = [l.ex - w / 2 - 3, l.ey - h / 2 - 3, l.ex + w / 2 + 3, l.ey + h / 2 + 3]); now.add(l); l.to = 1; if (++m >= (small ? 3 : 4)) break;
     }
-    for (const l of now) { let e = live.get(l); if (!e) { e = make(l); live.set(l, e); l.edge = l.to; l.ox = l.oy = 0; l.px = undefined; document.getElementById('tags').append(e); e.style.opacity = 0; requestAnimationFrame(() => e.style.opacity = 1); } else if (e.off) { clearTimeout(e.off); e.off = 0; e.style.opacity = 1; } l.edge = l.to; e.classList.toggle('edge', !!l.edge); e.classList.toggle('mini', !!l.edge && tight); l.eh = tight ? 34 + l.lines * 18 : l.hh; if (l.edge) e.far.textContent = far10(l.d); }
+    for (const l of now) { let e = live.get(l); if (!e) { e = make(l); live.set(l, e); l.edge = l.to; l.ox = l.oy = 0; l.px = undefined; document.getElementById('tags').append(e); e.style.opacity = 0; requestAnimationFrame(() => e.style.opacity = 1); } else if (e.off) { clearTimeout(e.off); e.off = 0; e.style.opacity = 1; } l.edge = l.to; e.classList.toggle('edge', !!l.edge); e.classList.toggle('mini', !!l.edge && tight); l.eh = tight ? 34 + l.lines * 18 : l.hh; if (l.edge) e.far.textContent = far10(l.d);
+      // Only glide if the whole path is clear, including the other labels' glides.
+      const x = l.edge ? l.ex : l.sx, y = l.edge ? l.ey + l.eh / 2 : l.sy;
+      if (l.px !== undefined && (l.was !== l.edge || l.edge && (l.wx !== x || l.wy !== y))) { l.ox = l.px - x; l.oy = l.py - y; }
+      l.was = l.edge; l.wx = x; l.wy = y;
+      if (Math.abs(l.ox) + Math.abs(l.oy) > .5) {
+        const r = l.room, a = r[0] + Math.min(0, l.ox), b = r[1] + Math.min(0, l.oy), c = r[2] + Math.max(0, l.ox), d = r[3] + Math.max(0, l.oy);
+        if (free(a, b, c, d, r)) B.push([a, b, c, d]); else l.ox = l.oy = 0;
+      }
+    }
     for (const [l, e] of live) if (!now.has(l) && !e.off) { e.style.opacity = 0; e.off = setTimeout(() => { e.remove(); live.delete(l); }, 220); }
   }
   const ease = Math.exp(-dt * 8);
   for (const [l, e] of live) { // steady once in place, a short glide whenever the place to stand changes
     let x, y; if (l.edge) { dir(l); x = l.ex; y = l.ey + (l.eh || l.hh) / 2; e.arr.style.transform = `rotate(${Math.atan2(l.u, l.f).toFixed(2)}rad)`; } else { screen(l, cam, W, H); x = l.sx; y = l.sy; }
-    if (l.px !== undefined && (l.was !== l.edge || l.edge && (l.wx !== x || l.wy !== y))) { l.ox = l.px - x; l.oy = l.py - y; } l.was = l.edge; l.wx = x; l.wy = y; l.ox *= ease; l.oy *= ease; l.px = x + l.ox; l.py = y + l.oy; e.style.transform = `translate(-50%,-100%) translate(${l.px.toFixed(1)}px,${l.py.toFixed(1)}px)`;
+    l.ox *= ease; l.oy *= ease; l.px = x + l.ox; l.py = y + l.oy; e.style.transform = `translate(-50%,-100%) translate(${l.px.toFixed(1)}px,${l.py.toFixed(1)}px)`;
   }
 }

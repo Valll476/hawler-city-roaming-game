@@ -247,14 +247,29 @@ export function finish(k, g, shade = true) {
 }
 
 // ---------------------------------------------------------------- jets of water
-let jetG; const _o = new T.Object3D();
-function jetShape() { // up in a column, over, and down as a skirt
-  const seg = 9, prof = [[.05, 0], [.07, .45], [.10, .82], [.17, .97], [.30, 1], [.46, .93], [.62, .74], [.76, .42], [.84, .08]], p = [], uv = [], ix = []; prof.forEach(([r, y], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * TAU; p.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(i / seg, j / (prof.length - 1)); if (i && j) { const k = j * (seg + 1) + i, d = k - seg - 1; ix.push(d - 1, d, k, d - 1, k, k - 1); } } });
+let jetG, jetPool; const _o = new T.Object3D();
+function jetShape(pool) { // up in a column, over, and down as a skirt
+  const seg = 9, prof = [[.05, 0], [.07, .45], [.10, .82], [.17, .97], [.30, 1], [.46, .93], [.62, .74], [.76, .42], [.84, .006]], p = [], uv = [], ix = []; prof.forEach(([r, y], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * TAU; p.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(i / seg, j / (prof.length - 1)); if (i && j) { const k = j * (seg + 1) + i, d = k - seg - 1; ix.push(d - 1, d, k, d - 1, k, k - 1); } } });
+  if (pool) { // the little disturbance at the foot of the jet, on the same mesh
+    const v = p.length / 3;
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, 0, z); uv.push(x + 3, z); }
+    ix.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g;
 }
-export function jets(list) { // list: x, y, z, height, phase, hue
-  jetG ||= jetShape(); const g = new T.BufferGeometry(); g.index = jetG.index; g.attributes = { ...jetG.attributes }; const m = new T.InstancedMesh(g, jetM, list.length), J = new Float32Array(list.length * 3);
-  list.forEach((l, i) => { _o.position.set(l[0], l[1], l[2]); _o.scale.set(1, 1, 1); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix); J[i * 3] = l[4]; J[i * 3 + 1] = l[3]; J[i * 3 + 2] = l[5]; }); g.setAttribute('aJ', new T.InstancedBufferAttribute(J, 3)); m.renderOrder = 4; m.frustumCulled = false; return m;
+export function jets(list, pool) { // list: x, y, z, height, phase, hue
+  const shape = pool ? (jetPool ||= jetShape(true)) : (jetG ||= jetShape(false)), g = new T.BufferGeometry(); g.index = shape.index; g.attributes = { ...shape.attributes };
+  const m = new T.InstancedMesh(g, jetM, list.length), J = new Float32Array(list.length * 4);
+  list.forEach(([x, y, z, h, phase, hue], i) => {
+    _o.position.set(x, y, z); _o.updateMatrix(); m.setMatrixAt(i, _o.matrix);
+    let r = 1.35;
+    if (pool) for (let a = 0, b = pool.length - 1; a < pool.length; b = a++) { // stop short of the rim
+      const dx = pool[a][0] - pool[b][0], dz = pool[a][1] - pool[b][1], u = x - pool[b][0], v = z - pool[b][1];
+      const t = Math.min(1, Math.max(0, (u * dx + v * dz) / (dx * dx + dz * dz || 1))); r = Math.min(r, Math.hypot(u - t * dx, v - t * dz));
+    }
+    J.set([phase, h, hue, r], i * 4);
+  });
+  g.setAttribute('aJ', new T.InstancedBufferAttribute(J, 4)); m.renderOrder = 4; m.frustumCulled = false; return m;
 }
 // small repeated things and moving parts share the street furniture's material
 export { rnd, propGeo, pbox, mats, world };

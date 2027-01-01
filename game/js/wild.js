@@ -123,7 +123,7 @@ const _v = new T.Vector3(); let mk = 0;
 export function stepWild(dt, cam, x, z) { // x, z: what the camera is about
   const B = city.box, o = outside(x, z), corner = x > B[2] - 6500 && -z > B[3] - 6500; if (corner && !wild.ready && (o > 0 || (x > 7400 && -z > 9200))) loadWild();
   const on = wild.on = wild.ready && (o > 0 || corner); U.uFar.value = wild.k = on ? Math.min(1, Math.max(0, (o - 60) / 1100)) ** 1.4 : 0; on ? U.uEdge.value.set(B[0], B[1], B[2], B[3]) : U.uEdge.value.set(-1e9, -1e9, 1e9, 1e9);
-  const far = on ? 70000 : 2600; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); } if (!root) return; if (!on && mk === 0) return; { const in_ = !on || o < 2600; for (const m of world.flat) m.visible = in_; mats.area.depthTest = on; } stamp++; for (const q of live) q.m.visible = false; for (const m of extra) m.visible = on && (!m.userData.night || U.uNight.value * wild.k > .02) && (!m.userData.tube || Math.abs(x - 18474) < 4200 && Math.abs(z + 20380) < 4200); mk = on ? 1 : 0; if (!on) return;
+  const far = on ? 70000 : 2600; if (cam.far !== far) { cam.far = far; cam.updateProjectionMatrix(); } if (!root) return; if (!on && mk === 0) return; { const in_ = !on || o < 2600; for (const m of world.flat) m.visible = in_; } stamp++; for (const q of live) q.m.visible = false; for (const m of extra) m.visible = on && (!m.userData.night || U.uNight.value * wild.k > .02) && (!m.userData.tube || Math.abs(x - 18474) < 4200 && Math.abs(z + 20380) < 4200); mk = on ? 1 : 0; if (!on) return;
   pick(root, cam.position.x, cam.position.y, -cam.position.z, performance.now() + (made < 60 ? 9 : 3.2));
   if (live.length > 520) { live.sort((a, b) => b.t - a.t); for (const q of live.splice(420)) { scene.remove(q.m); q.m.geometry.setIndex(null); q.m.geometry.dispose(); q.m = null; } }
   for (const g of glare) g.visible = wild.tube > .98;
@@ -206,7 +206,7 @@ void main(){ float s=t.x,y=t.y,a=t.z,m=vn(vec2(s*.21,y*1.3))*.6+vn(vec2(s*1.7,y*
   #include <colorspace_fragment>
 }` });
 }
-let tp = null; const tubePool = () => tp ||= (() => { const m = poolMat.clone(); m.uniforms = { uNight: { value: .42 } }; return m; })();
+let tp = null; const tubePool = () => tp ||= (() => { const m = poolMat.clone(); m.uniforms = { ...m.uniforms, uNight: { value: .42 }, uWx: { value: new T.Vector4() }, uNo: U.uNo }; return m; })();
 
 // the two ends: walls, arches, the name above, and daylight at the end of the tunnel
 function portals() {

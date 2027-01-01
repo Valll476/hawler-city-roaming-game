@@ -1,1 +1,1 @@
-export const VERSION = 'c5bef5222c'; // made by tools/stamp.py
+export const VERSION = '84495163a9'; // made by tools/stamp.py

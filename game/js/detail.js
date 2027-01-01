@@ -2,7 +2,7 @@
 import { walks, onWalk } from './walks.js';
 import * as T from '../lib/three.module.min.js';
 import { city, ground, edgesNear, nearest, at } from './city.js';
-import { world, mats, Geo, PS, pbox, cyl, lin, rnd, insideB, inRing, dryIn, CH, facade, windowOf, floorsOf } from './world.js';
+import { world, mats, Geo, PS, pbox, cyl, lin, rnd, insideB, inRing, dryIn, CH, facade, windowOf, floorsOf, roofRoom } from './world.js';
 import { hi, signMat, poolMat } from './mats.js';
 
 // ---------------------------------------------------------------- painted signs
@@ -66,7 +66,23 @@ const CARPET = 10, SOLAR = 11, LEAF = 12, FABRIC = 13, TIMBER = 14, HEAP = 15, S
 const CLOTH = ['#c8323a', '#e7e2d6', '#2b5fa8', '#e2a93b', '#3f8f6a', '#8a3f8e', '#f0f0ee', '#d86f9a', '#2f3440', '#4fa3b8'].map(C), GATE = ['#3f6f6c', '#6b4327', '#e2dfd6', '#2f5a3c', '#7a2a2c', '#4a5058', '#a98a4a'].map(C), RUG = ['#8c1f28', '#a3391f', '#1f3f6b', '#6d1f3f', '#b57a2a'].map(C);
 const FRUIT = ['#d6352b', '#f08a1c', '#f2c52e', '#6fa832', '#7a2f5a', '#3d7a2e', '#e8593a', '#c9d84a'].map(C), SPICE = ['#c8641a', '#a32d16', '#e0b02c', '#6b7a2a', '#5a3a1e'].map(C), AWN = [['#b8272e', '#f4efe4'], ['#1f5fa8', '#f4efe4'], ['#2f7d4a', '#f4efe4'], ['#e09a22', '#f7f0dd'], ['#8a3a2a', '#e9d7b4'], ['#3a3f48', '#d9d6cc']].map(a => a.map(C));
 const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k], bench = G => { for (const z of [-.12, .12]) pbox(G, 0, .42, z, .85, .05, .105, WOOD, TIMBER); for (const y of [.55, .76]) pbox(G, 0, y, -.25 - (y - .55) * .2, .85, .14, .025, WOOD, TIMBER); for (const a of [-.7, .7]) { pbox(G, a, 0, .15, .035, .42, .035, DARK); pbox(G, a, 0, -.2, .035, .92, .035, DARK); } };
-function orb(G, x, y, z, r, sy, c, P, seg = 6, rows = 3) { const v = G.n; for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) { const t = i / seg * 6.2832, f = j / rows * Math.PI - Math.PI / 2, n = [Math.cos(f) * Math.cos(t), Math.sin(f), -Math.cos(f) * Math.sin(t)]; G.v({ p: [x + n[0] * r, y + n[1] * r * sy, z + n[2] * r], n, aC: c, aP: [P] }); } for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = v + j * (seg + 1) + i, b = a + seg + 1; if (j) G.tri(b, a, a + 1); if (j < rows - 1) G.tri(b, a + 1, b + 1); } }
+function orb(G, x, y, z, r, sy, c, P, seg = 6, rows = 3) {
+  // Share the rings and both poles between triangles.
+  const v = G.n, end = v + 1 + (rows - 1) * seg;
+  for (let j = 0; j <= rows; j++) {
+    const f = (j / rows - .5) * Math.PI, a = Math.cos(f), b = Math.sin(f), t = 1 / Math.hypot(a, b / sy);
+    for (let i = 0; i < (!j || j === rows ? 1 : seg); i++) {
+      const s = i / seg * Math.PI * 2, dx = Math.cos(s) * a, dz = -Math.sin(s) * a;
+      G.v({ p: [x + dx * r, y + b * r * sy, z + dz * r], n: [dx * t, b * t / sy, dz * t], aC: c, aP: [P] });
+    }
+  }
+  for (let i = 0; i < seg; i++) {
+    const a = v + 1 + i, b = v + 1 + (i + 1) % seg;
+    G.tri(a, v, b);
+    for (let j = 0; j < rows - 2; j++) { const k = j * seg; G.quad(a + k + seg, a + k, b + k, b + k + seg); }
+    G.tri(end, a + (rows - 2) * seg, b + (rows - 2) * seg);
+  }
+}
 function plant(G, x, z, s, c = GREEN) { cyl(G, x, 0, z, .14 * s, .23 * s, .34 * s, POT, 6); G.disc(x, .335 * s, z, .225 * s, dim(WOOD, .45), 6); orb(G, x, .62 * s, z, .34 * s, .95, c === GREEN ? c : dim(GREEN, .9), LEAF); if (c !== GREEN) for (const [dx, dy, dz] of [[.13, .80, .08], [-.14, .76, -.08]]) orb(G, x + dx * s, dy * s, z + dz * s, .18 * s, .8, c, LEAF, 5, 2); }
 function stool(G, x, z) { pbox(G, x, .34, z, .18, .06, .18, WOOD, TIMBER); pbox(G, x, 0, z, .12, .34, .12, dim(WOOD, .45)); }
 function table(G, x, z, c) { pbox(G, x, .62, z, .42, .06, .42, c); cyl(G, x, 0, z, .05, .05, .62, DARK, 4); for (const [a, b] of [[-.18, .1], [.16, -.12]]) { pbox(G, x + a, .68, z + b, .05, .1, .05, C('#c9672a')); } pbox(G, x, .68, z, .09, .16, .09, STEEL); }
@@ -150,7 +166,17 @@ function* detailJob(ch, add) {
         pbox(G, 0, 2.95, .15, w + .10, sh, .14, dim(tone, .55)); pbox(G, 0, 2.95 + sh, .17, w + .13, .05, .18, C('#77756f')); const nar = crop < .9, U0 = cu + (nar ? .002 : .001), U1 = cu + (nar ? .194 : .249); board(x + nx * .296, g + 2.99, z + nz * .296, nx, nz, w + .04, sh - .06, .001, U0, cv + .001, U1, cv + .099);
         if (!lite && sd * 7 % 1 < .4) for (const s of [-.62, 0, .62]) { G.face([s * w - .012, 2.95 + sh + .06, .3], [s * w + .012, 2.95 + sh + .06, .3], [s * w + .012, 2.95 + sh + .20, .74], [s * w - .012, 2.95 + sh + .20, .74], DARK); pbox(G, s * w, 2.95 + sh + .13, .78, .07, .08, .07, DARK); pbox(G, s * w, 2.95 + sh + .115, .78, .05, .02, .05, [1, .82, .55], 2); } // lamps on arms
         if (r() < .30 && room > .7) { const bx = w - .02, by = 2.32; pbox(G, bx, by, .62, .055, .62, .31, dim(tone, .55)); pbox(G, bx, by + .5, .2, .015, .03, .14, DARK); const X2 = x + TX * bx, Z2 = z + TZ * bx; for (const s of [-1, 1]) board(X2 + nx * .62 + TX * s * .058, g + by + .03, Z2 + nz * .62 + TZ * s * .058, TX * s, TZ * s, .285, .56, .001, cu + .1965, cv + .003, cu + .2485, cv + .097); } // a small sign for those who walk
-        G.at(x, g, z, face); if (room > .9 && !shut && r() < .55) awning(G, w - .04, Math.min(1.75, room * .8), AWN[(r() * AWN.length) | 0]);
+        G.at(x, g, z, face);
+        if (room > .9 && !shut && r() < .55) {
+          // Pull in the cloth when a tree grows close to the shop.
+          const A = AWN[(r() * AWN.length) | 0], trees = ch.spill; let out = Math.min(1.75, room * .8);
+          for (let j = 0; j < trees.length; j += 5) {
+            if (trees[j + 3] !== 3) continue;
+            const dx = trees[j] - x, dz = trees[j + 1] - z, d = dx * nx + dz * nz;
+            if (d > 0 && Math.abs(dx * TX + dz * TZ) < w + .38) out = Math.min(out, d - .43);
+          }
+          if (out > .47) awning(G, w - .04, out, A);
+        }
         if (shut) { if (r() < .3 && room > 1) for (let c = 0; c < 2; c++) pbox(G, -w + .5 + c * .5, 0, .5, .22, .35 + r() * .3, .2, C('#a88457')); continue; }
         if (room < 1 || (lite && r() < .35)) continue;
         if (kind === 'fruit' || kind === 'spice') { const F = kind === 'fruit' ? FRUIT : SPICE, n5 = Math.max(3, Math.floor((2 * w - .5) / .64)); for (const e of [-1, 1]) G.face(...(q => e > 0 ? q : [q[1], q[0], q[3], q[2]])([[e * (w - .2), 0, 1.35], [e * (w - .2), 0, .34], [e * (w - .2), .92, .34], [e * (w - .2), .28, 1.35]]), dim(WOOD, .7), TIMBER); for (let c = 0; c < n5; c++) for (let d = 0; d < 2; d++) { const px = -w + .52 + c * (2 * w - 1.04) / (n5 - 1), pz = .58 + d * .5, y = .60 - d * .28; pbox(G, px, 0, pz, .29, y, .23, dim(WOOD, .6), TIMBER); if (kind === 'fruit') crate(G, px, y, pz, F[(c * 3 + d * 2 + (sd * 9 | 0)) % F.length]); else { cyl(G, px, y, pz, .24, .27, .16, C('#c9b48c'), 8, FABRIC); orb(G, px, y + .14, pz, .24, .95, F[(c + d * 2) % F.length], FABRIC, 8, 3); } } spots.push([x + nx * 1.9 + tx * .6, z + nz * 1.9 + tz * .6, face + 3.1, 1]); }
@@ -172,9 +198,16 @@ function* detailJob(ch, add) {
     }
     if (seen.length && k <= 2 && H > 2.8) { const all = facade(b); for (const { i, face, room } of seen) for (const w of all) if (w.i === i) house(w, k, H, g, face, room, i === best.i, b, r); if (cnt % 2) yield; }
     if ((k === 0 || k === 2 || k === 7) && !b.tile && H > 3 && b.x1 - b.x0 > 7 && b.z1 - b.z0 > 7) { // the roof is another room of the house
-      const top = g + H - .7, N = (k === 7 ? 1 : 2) + ((r() * (lite ? 1.6 : 3.4)) | 0) + (((b.x1 - b.x0) * (b.z1 - b.z0) > 260) ? 2 : 0); for (let i = 0; i < N; i++) {
-        let x, z, ok = false; for (let t = 0; t < 5 && !ok; t++) { x = b.x0 + 1.5 + r() * (b.x1 - b.x0 - 3); z = b.z0 + 1.5 + r() * (b.z1 - b.z0 - 3); ok = insideB(b, x - 1.3, z - 1.3, 0) && insideB(b, x + 1.3, z + 1.3, 0) && insideB(b, x + 1.3, z - 1.3, 0) && insideB(b, x - 1.3, z + 1.3, 0) && !(b.cuts && b.cuts.some(q => Math.abs((x - q[0]) * b.cutT[0] + (z - q[1]) * b.cutT[1]) < 1.7)); } if (!ok) continue;
-        const q = r(); G.at(x, top, z, q < .4 ? -.5 + r() * .3 : r() * 6.28); if (q < .4) dish(G, .55 + r() * .35); else if (q < .6) laundry(G, r, 1.6 + r() * .9); else if (q < .7) { for (const s of [-1, 1]) { G.uv([s * .75 - .68, .25, .6], [s * .75 + .68, .25, .6], [s * .75 + .68, 1.05, -.5], [s * .75 - .68, 1.05, -.5], .5, SOLAR); for (const e of [-.6, .6]) { pbox(G, s * .75 + e, 0, -.48, .025, 1.03, .025, STEEL); pbox(G, s * .75 + e, 0, .56, .025, .26, .025, STEEL); } } for (const e of [-1, 1]) pbox(G, e * .95, 0, -.72, .03, 1.1, .03, STEEL); G.barrel(0, 1.34, -.72, .25, 1.25, WHITE); }
+      const top = g + H - .7, used = ch.roofs.get(b) || [], N = (k === 7 ? 1 : 2) + ((r() * (lite ? 1.6 : 3.4)) | 0) + (((b.x1 - b.x0) * (b.z1 - b.z0) > 260) ? 2 : 0); for (let i = 0; i < N; i++) {
+        const q = r(), turn = q < .4 ? -.5 + r() * .3 : r() * 6.28, w = q < .4 ? .55 + r() * .35 : q < .6 ? 1.6 + r() * .9 : q < .7 ? 1.43 : q < .8 ? 1.1 : q < .9 ? 1 : 1.55;
+        const d = q < .4 ? w : q < .6 ? .25 : q < .7 ? 1. : q < .8 ? 1.5 : q < .9 ? .8 : .56;
+        let x, z, ok = false;
+        for (let t = 0; t < 6 && !ok; t++) {
+          x = b.x0 + 1.5 + r() * (b.x1 - b.x0 - 3); z = b.z0 + 1.5 + r() * (b.z1 - b.z0 - 3);
+          ok = roofRoom(b, used, x, z, w, d, Math.cos(turn), -Math.sin(turn));
+        }
+        if (!ok) continue;
+        G.at(x, top, z, turn); if (q < .4) dish(G, w); else if (q < .6) laundry(G, r, w); else if (q < .7) { for (const s of [-1, 1]) { G.uv([s * .75 - .68, .25, .6], [s * .75 + .68, .25, .6], [s * .75 + .68, 1.05, -.5], [s * .75 - .68, 1.05, -.5], .5, SOLAR); for (const e of [-.6, .6]) { pbox(G, s * .75 + e, 0, -.48, .025, 1.03, .025, STEEL); pbox(G, s * .75 + e, 0, .56, .025, .26, .025, STEEL); } } for (const e of [-1, 1]) pbox(G, e * .95, 0, -.72, .03, 1.1, .03, STEEL); G.barrel(0, 1.34, -.72, .25, 1.25, WHITE); }
         else if (q < .8) { rug(G, 0, .02, 0, 1.1, 1.5, RUG[(r() * RUG.length) | 0]); for (const s of [-1, 1]) pbox(G, s * .85, .03, 0, .16, .16, 1.2, CLOTH[(r() * CLOTH.length) | 0], FABRIC); } else if (q < .9) { { const w = C('#94806a'); pbox(G, 0, 0, 0, .5, .45, .4, w, TIMBER); pbox(G, .7, 0, .5, .3, .3, .3, dim(w, 1.2), TIMBER); pbox(G, .1, .45, .05, .3, .22, .25, dim(w, .85), TIMBER); } } else for (let c = 0; c < 4; c++) plant(G, -1 + c * .6, 0, 1 + r() * .5);
       }
     }
@@ -192,7 +225,8 @@ function* detailJob(ch, add) {
     if (c <= 4 && len > 30) { let s = 12 + (e % 11); for (; s < len - 8; s += 46 + E() * 30) { const sd = E() < .5 ? 1 : -1, q = side(s, (w + 1.5) * sd); if (!q || city.one[e] && sd < 0) continue; G.at(q[0], ground(q[0], q[1]), q[1], Math.atan2(P.dz * sd, -P.dx * sd)); if (E() < .55) { bench(G); if (E() < .3) spots.push([q[0], q[1], Math.atan2(P.dz * sd, -P.dx * sd), 3]); } pbox(G, 1.35, 0, 0, .22, .75, .22, C('#2f6b4a')); pbox(G, 1.35, .75, 0, .25, .06, .25, DARK); } }
     if ((c === 2 || c === 3) && len > 70 && e % 5 === 0) { const q = side(len * .5, w + 1.35); if (q) { const f = Math.atan2(P.dz, -P.dx); G.at(q[0], ground(q[0], q[1]), q[1], f); pbox(G, 0, 2.35, 0, 2.1, .1, .8, C('#0b4ea2')); for (const a of [-2, 2]) pbox(G, a, 0, -.7, .05, 2.35, .05, STEEL); pbox(G, 0, .3, -.74, 2, 1.8, .02, [.55, .7, .75]); pbox(G, 0, .45, -.4, 1.5, .06, .2, WOOD); for (let i = 0; i < 3; i++) if (E() < .75) spots.push([q[0] + Math.cos(f) * (i - 1) * 1.1 + Math.sin(f) * .3, q[1] - Math.sin(f) * (i - 1) * 1.1 + Math.cos(f) * .3, f + E() - .5, (E() * 3) | 0]); } }
     if (c <= 3 && len > 90 && e % 7 === 2) { const q = side(len * .45, w + 5), t = (e >> 2) % 4; if (q && free(q[0], q[1], 4)) { const f = Math.atan2(-P.dx, -P.dz), y = ground(q[0], q[1]), nx = Math.sin(f), nz = Math.cos(f); G.at(q[0], y, q[1], f); for (const a of [-2.6, 2.6]) cyl(G, a, 0, 0, .16, .14, 4.6, STEEL, 6); pbox(G, 0, 4.4, -.02, 4.2, 4.1, .14, dim(STEEL, .7)); for (const s of [1, -1]) board(q[0] + nx * .2 * s, y + 4.5, q[1] + nz * .2 * s, nx * s, nz * s, 4.05, 3.9, .02, t / 4 + .001, .801, t / 4 + .249, .999); } }
-    if ((c === 10 || (c >= 5 && c <= 7)) && bz < 520 && w > 1.2) for (let s = 6 + E() * 5; s < len - 4; s += 5.5 + E() * 8) for (const sd of [-1, 1]) { if (E() < (c === 10 ? .4 : .62)) continue; const q = side(s, (c === 10 ? Math.max(1.2, w - .9) : w + .95) * sd); if (!q && c !== 10) continue; const x = q ? q[0] : P.x - P.dz * (w - .9) * sd, z = q ? q[1] : P.z + P.dx * (w - .9) * sd; if (!free(x, z, .8) || !dry(x, -z)) continue; const f = Math.atan2(P.dz * sd, -P.dx * sd); G.at(x, ground(x, z), z, f); stall(G, E, (E() * 3) | 0); spots.push([x - Math.sin(f) * .95, z - Math.cos(f) * .95, f, E() < .6 ? 2 : 0]); if (E() < .6) spots.push([x + Math.sin(f) * 1.15 + .4, z + Math.cos(f) * 1.15, f + 3.14, 1]); }
+    // Tables belong on the level market lanes. The paths up the tell are too steep.
+    if ((c === 10 || (c >= 5 && c <= 7)) && bz < 520 && w > 1.2 && Math.abs(city.H[city.st[e]] - city.H[city.st[e + 1] - 1]) < 1.5) for (let s = 6 + E() * 5; s < len - 4; s += 5.5 + E() * 8) for (const sd of [-1, 1]) { if (E() < (c === 10 ? .4 : .62)) continue; const q = side(s, (c === 10 ? Math.max(1.2, w - .9) : w + .95) * sd); if (!q && c !== 10) continue; const x = q ? q[0] : P.x - P.dz * (w - .9) * sd, z = q ? q[1] : P.z + P.dx * (w - .9) * sd; if (!free(x, z, .8) || !dry(x, -z)) continue; const f = Math.atan2(P.dz * sd, -P.dx * sd); G.at(x, ground(x, z), z, f); stall(G, E, (E() * 3) | 0); spots.push([x - Math.sin(f) * .95, z - Math.cos(f) * .95, f, E() < .6 ? 2 : 0]); if (E() < .6) spots.push([x + Math.sin(f) * 1.15 + .4, z + Math.cos(f) * 1.15, f + 3.14, 1]); }
     if (c === 10 && len > 16) for (let s = 5; s < len; s += 9 + E() * 14) { at(e, s, P); if (E() < .5) spots.push([P.x + (E() - .5) * w * 1.4, P.z + (E() - .5) * w * 1.4, E() * 6.28, (E() * 3) | 0]); }
   }
   // ---- seats and strollers along the walks in the parks
@@ -206,7 +240,8 @@ function* detailJob(ch, add) {
     if (a.k !== 4 && a.k !== 5) continue; const ax = Math.max(a.x0, x0), bx = Math.min(a.x1, x0 + CH), ay = Math.max(a.y0, -(z0 + CH)), by = Math.min(a.y1, -z0); if (ax >= bx || ay >= by) continue; const N = Math.min(26, (bx - ax) * (by - ay) / (lite ? 900 : 520));
     for (let i = 0; i < N; i++) { const x = ax + R() * (bx - ax), y = ay + R() * (by - ay), z = -y; if (!inRing(a.ring, x, y) || !dry(x, y) || onWalk(x, z, 2.2) || !free(x, z, 2) || world.calm.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2])) continue; nearest(x, z, 11, null, Q); if (Q.e >= 0 && Q.d < city.w[Q.e] + 2) continue; G.at(x, ground(x, z), z, R() * 6.28); if (R() < .6) { rug(G, 0, .015, 0, 1.3, 1.7, RUG[(R() * RUG.length) | 0]); pbox(G, .2, .06, .1, .14, .34, .14, STEEL); pbox(G, -.3, .06, .3, .22, .04, .22, CLOTH[3]); const m = 2 + (R() * 3 | 0); for (let q = 0; q < m; q++) { const t = q / m * 6.28 + R(); spots.push([x + Math.cos(t) * 1.1, z + Math.sin(t) * 1.1, Math.atan2(-Math.cos(t), -Math.sin(t)), 4]); } } else { bench(G); } if (i % 6 === 0) yield; }
   }
-  ch.spots = spots; ch.smoke = smoke; yield;
+  for (const [x, , z, tx, tz, w, q = 1] of LP) ch.spill.push(x - tz * .7, z + tx * .7, w + 4.2, 2, q * 168);
+  ch.dirty = true; ch.spots = spots; ch.smoke = smoke; yield;
   if (G.ix.length) { const m = new T.Mesh(G.build(), mats.propCut); m.castShadow = m.receiveShadow = true; add(m); } yield;
   if (S.ix.length) add(new T.Mesh(S.build(), signM)); if (D9.ix.length) { const m = new T.Mesh(D9.build(), mats.propCut); m.castShadow = m.receiveShadow = true; add(m); }
   if (LP.length) { const N = LP.length, P9 = new Float32Array(N * 12), Q9 = new Float32Array(N * 8), C9 = new Float32Array(N * 12), I = []; LP.forEach(([x, y, z, tx, tz, w, q = 1], i) => { [[-1, -.35], [1, -.35], [1, 1], [-1, 1]].forEach(([a, b], j) => { const u = a * (w + .7), v = 2.7 * b, k = i * 4 + j; P9.set([x + tx * u - tz * v, y, z + tz * u + tx * v], k * 3); Q9.set([a * .92, b * .92], k * 2); C9.set([.62 * q, .45 * q, .26 * q], k * 3); }); I.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P9, 3)); g.setAttribute('aQ', new T.BufferAttribute(Q9, 2)); g.setAttribute('aC', new T.BufferAttribute(C9, 3)); g.setIndex(I); const m = new T.Mesh(g, poolMat); m.renderOrder = 2; add(m); } // light from the shops on the pavement

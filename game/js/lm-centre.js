@@ -129,17 +129,95 @@ function* machko(k, s) {
   const at = (u, v) => [x + u * Math.cos(r) - v * Math.sin(r), z + u * Math.sin(r) + v * Math.cos(r)]; folk(s, [[-15, 2.4], [-8, 1.6], [-3, 2.8], [2.5, 1.5], [8, 2.6], [12, 1.7], [17, 2.5], [-19, 3]].map(([u, v], i) => [...at(u, v), i * 1.9])); pools(s, [[...at(-13, 4), 8], [...at(0, 4), 8], [...at(13, 4), 8], [72, 190, 7], [92, 181, 7]]);
 }
 
-// ---------------------------------------------------------------- the south gate of the Citadel: a flat-topped brick house of three floors with one tall arch, and the long stair down to the square
+// The Qalat gate. The timber gallery sits back between two higher wings. Its
+// vault follows the existing path from (48.3,147.2) to (49.8,153).
 function* southGate(k, s) {
-  const B = C('#c0a07f'), L = mul(B, 1.10), D = mul(B, .72), y0 = Math.min(ground(50, 154), ground(50, 148)) - .3, X0 = -7, X1 = 17, H = 15.4, V = -8.5, W = C('#5d3f28'); k.at(50, y0, 153, 0); const F = o => ({ ...FINE, H: 400, ...o });
-  for (const f of [1, -1]) { // both faces: the arch for the street at one end, rows of windows over all of it
-    const v = f > 0 ? 0 : V, P = (a, b) => f > 0 ? [[a, v], [b, v]] : [[b, v], [a, v]], E = f > 0 ? 1 : -1; k.arch(...P(-5.2, 5.2), 3.6, 0, 5.4, 4.2, 10.1, f > 0 ? 8.5 : .01, B, F(), D, 9); k.arch(...P(-5.2, 5.2).map(p => [p[0], p[1] + E * .06]), 3.6, 0, 5.4, 4.2, 9.95, .1, L, F(), L, 9);
-    for (const [a, b] of [[X0, -5.2], [5.2, X1]]) { const [p, q] = P(a, b); k.face([[p[0], 10.1, p[1]], [p[0], -3, p[1]], [q[0], -3, q[1]], [q[0], 10.1, q[1]]], B, F()); } { const [p, q] = P(X0, X1); k.face([[p[0], H, p[1]], [p[0], 10.1, p[1]], [q[0], 10.1, q[1]], [q[0], H, q[1]]], B, F()); }
-    for (let i = 0; i < 9; i++) { const u = X0 + 1.6 + i * 2.6, a = P(u - .85, u + .85).map(p => [p[0], p[1] + E * .05]); k.arch(...a, .48, 10.9, 12.5, .6, 13.75, .05, L, F(), D, 5); k.fill(...P(u - .85, u + .85).map(p => [p[0], p[1] + E * .02]), .48, 10.9, 12.5, .6, 0, C('#2f2a26'), FLOOD, 5); for (const d of [-.16, .16]) k.box(u + d, 10.9, v + E * .03, .025, .02, 2, W); for (const y of [11.4, 11.9, 12.4]) k.box(u, y, v + E * .03, .47, .02, .05, W); } // the arched windows upstairs
-    for (let i = 0; i < 4; i++) { const u = 6.9 + i * 2.7; k.box(u, 7.0, v, .62, .07, 1.3, L, 0, FLOOD); k.box(u, 7.1, v, .48, .10, 1.1, C('#2f2a26'), 0, FLOOD); k.box(u, 7.1, v, .03, .13, 1.1, W); k.box(u, 7.6, v, .48, .13, .05, W); } for (let i = 0; i < 6; i++) k.box(6.2 + i * 1.9, 4.5, v, .22, .05, .42, HOLE, 0, FLOOD); for (let i = 0; i < 4; i++) lozenge(k, 6.9 + i * 2.7, 9.2, v + E * .03, .42, B);
-    k.box((X0 + X1) / 2, 10.2, v, (X1 - X0) / 2, .10, .16, L, 0, FLOOD); k.box((X0 + X1) / 2, 14.25, v, (X1 - X0) / 2, .08, .12, L, 0, FLOOD); { const [p, q] = P(X0 + .1, X1 - .1), e = E * .03; k.face([[p[0], 14.95, p[1] + e], [p[0], 14.45, p[1] + e], [q[0], 14.45, q[1] + e], [q[0], 14.95, q[1] + e]], B, PIERCED); } lantern(k, E * -4.4, 5.6, f > 0 ? v : v - 1); lantern(k, E * 4.4, 5.6, f > 0 ? v : v - 1); yield;
+  const B = C('#d6bc93'), L = mul(B, 1.13), D = mul(B, .69), W = C('#805335'), iron = C('#393932'), glass = C('#565657');
+  const y0 = ground(49.8, 153) - .23, X0 = -7.65, X1 = 19.9, H = 16.2, V = -8.5, jamb = 3.83;
+  k.at(49.8, y0, 153, Math.atan2(-1.5, 5.8));
+  const panel = (x, y, z, a, h, c, o, f = 1) => k.face([[x - f * a, y + h, z], [x - f * a, y, z], [x + f * a, y, z], [x + f * a, y + h, z]], c, o);
+  // A pointed opening and the little projecting bricks that follow the arch.
+  const w = 3.07, spring = 6.38, rise = 4.02, top = 11.35;
+  k.arch([-jamb, 0], [jamb, 0], w, -3, spring, rise, top, -V, B, FINE, mul(D, .74), 12);
+  k.arch([jamb, V], [-jamb, V], w, -3, spring, rise, H, 0, B, FINE, D, 12);
+  const off = (rise * rise - w * w) / (2 * w), rad = w + off, span = Math.acos(off / rad);
+  for (const e of [-1, 1]) {
+    const at = (i, d) => [e * ((rad + d) * Math.cos(i * span / 22) - off), spring + (rad + d) * Math.sin(i * span / 22), .033];
+    for (let i = 0; i < 22; i++) {
+      const q = [at(i, .046), at(i + .92, .046), at(i + .92, .238), at(i, .238)];
+      k.face(e > 0 ? q.reverse() : q, i % 2 ? D : L, FLOOD);
+    }
+    k.box(e * (w + .14), -1, .031, .082, .047, spring + 1, L, 0, FINE);
+    k.box(e * (jamb - .05), -1, .065, .095, .095, top + 1.12, L, 0, FINE);
+    k.face([[w * e, spring, -.05], [w * e, -1, -.05], [w * e, -1, V + .05], [w * e, spring, V + .05]].map(([x, y, z]) => [x - e * .012, y, z]), mul(D, .50), FINE);
   }
-  for (const [x, e] of [[X0, -1], [X1, 1]]) k.face(e < 0 ? [[x, H, V], [x, -3, V], [x, -3, 0], [x, H, 0]] : [[x, H, 0], [x, -3, 0], [x, -3, V], [x, H, V]], mul(B, .96), F()); k.lid([[X0, V], [X1, V], [X1, 0], [X0, 0]], H - .6, mul(PAL.roof, 1.15)); k.rim([[X0 + .4, V + .4], [X1 - .4, V + .4], [X1 - .4, -.4], [X0 + .4, -.4]], H - .6, .75, .42, B, FINE); k.box(12, H - .6, -4.4, 3.6, 2.6, 2.1, B, 0, F()); for (const u of [-6.2, 5.6]) k.box(u, -3, .22, .6, .3, 13.2, B, 0, F());
+  k.box(0, 10.83, .095, jamb, .116, .14, L, 0, FINE);
+  yield;
+  // Sawn timber joists, an open balcony, three posts and a diamond grille.
+  panel(0, top, -2.5, jamb, H - top, mul(B, .37), FINE);
+  for (const u of [-2.5, 0, 2.5]) {
+    panel(u, top, -2.47, .72, 2.96, HOLE, FLOOD);
+    k.box(u, top, .136, .094, .094, 4.17, W);
+    for (const y of [top + .08, top + 3.7, top + 3.93]) k.box(u, y, .136, .145, .145, .16, mul(W, 1.27));
+  }
+  for (const y of [top, 15.56]) {
+    k.box(0, y, -1.01, jamb + .02, 1.65, .18, y === top ? W : B, 0, y === top ? undefined : FINE, true);
+    for (let i = -8; i <= 8; i++) k.box(i * .45, y - .163, -.95, .076, 1.69, .17, W, 0, undefined, true);
+  }
+  k.box(0, 15.31, .134, jamb, .12, .19, W);
+  const rail = (x0, v0, x1, v1, n) => {
+    for (const y of [11.64, 12.48, 12.59]) k.bar([x0, y, v0], [x1, y, v1], .035, iron);
+    for (let i = 0; i < n; i++) for (const e of [-1, 1]) {
+      const p = t => [x0 + (x1 - x0) * t / n, v0 + (v1 - v0) * t / n], a = p(i), b = p(i + 1);
+      k.face([[a[0] - .015, 12.06 + e * .425, a[1]], [a[0] + .015, 12.06 + e * .425, a[1]], [b[0] + .015, 12.06 - e * .425, b[1]], [b[0] - .015, 12.06 - e * .425, b[1]]], iron);
+    }
+  };
+  rail(-jamb, .54, jamb, .54, 25);
+  yield;
+  // The outer wall turns out into a rounded shoulder beside the gallery.
+  const left = [[X0, .80], [-jamb, .80], [-jamb, V], [X0, V]], arc = [[jamb, .54], [4.01, 1.03], [4.36, 1.44], [4.89, 1.70], [5.34, 1.76]];
+  const right = [[5.34, 1.76], [X1, 1.76], [X1, V], [jamb, V], [jamb, -.98], [5.34, -.98]];
+  k.prism([...arc, [X1, 1.76], [X1, V], [jamb, V]], -3.75, 11.54, B, FINE);
+  for (let i = 1; i < arc.length; i++) rail(...arc[i - 1], ...arc[i], 2);
+  for (const R of [left, right]) {
+    k.ring(R, R === left ? -3.75 : 11.54, H, B, FINE); k.lid(R, H - .54, PAL.roof);
+    k.rim(grow(R, -.26), H - .54, .58, .26, B, FINE);
+  }
+  k.box(0, H - .61, (V - 2.55) * .5, jamb, (-V - 2.55) * .5 - .045, .61, PAL.roof);
+  k.box(12.25, H - .55, -4.23, 3.49, 2.52, 1.84, mul(B, .94), 0, FINE);
+  // Fanlights, striped wood frames and the hoods casting shade above the sills.
+  const high = (x, v, f = 1) => {
+    const rim = (dz, w) => [[x - f * w, v + f * dz], [x + f * w, v + f * dz]];
+    k.arch(...rim(.132, .84), .56, 11.32, 13.15, .64, 14.09, .132, B, FINE, D, 5);
+    k.fill(...rim(.017, .84), .56, 11.32, 13.15, .64, 0, glass, FLOOD, 5);
+    for (const t of [-.48, 0, .48]) panel(x + t, 11.33, v + f * .072, .031, 1.82, W, FLOOD, f);
+    for (const y of [11.42, 11.87, 12.32, 12.77, 13.11]) panel(x, y, v + f * .09, .55, .047, W, FLOOD, f);
+    if (f > 0) for (const t of [-1.02, -.5, 0, .5, 1.02]) {
+      const u = x + .53 * Math.sin(t), y = 13.15 + .62 * Math.cos(t);
+      k.face([[x - .019, 13.14, v + .056], [x + .019, 13.14, v + .056], [u + .015, y, v + .056], [u - .015, y, v + .056]], W);
+    }
+    k.box(x, 14.01, v + f * .13, .92, .127, .153, L, 0, FINE, true);
+    k.box(x, 11.24, v + f * .087, .68, .108, .09, D, 0, FINE);
+  };
+  const low = (x, v, tiny, f = 1) => {
+    const y = tiny ? 4.99 : 7.56, a = tiny ? .214 : .455, h = tiny ? .74 : 1.42;
+    panel(x, y, v + f * .021, a, h, tiny ? HOLE : glass, FLOOD, f);
+    k.box(x, y + h, v + f * .105, a + .124, .122, .127, L, 0, FINE, true);
+    panel(x, y + h + .19, v + f * .027, a * .86, .124, D, FINE, f);
+    if (!tiny) {
+      for (const d of [-.27, 0, .27]) panel(x + d, y, v + f * .068, .028, h, W, FLOOD, f);
+      panel(x, y + .73, v + f * .07, a, .063, W, FLOOD, f);
+    }
+  };
+  high(-5.76, .80); for (const x of [-6.54, -4.99]) low(x, .80);
+  k.box(12.61, 10.76, 1.85, 7.36, .17, .12, L, 0, FINE, true);
+  for (let i = 0; i < 6; i++) high(6.6 + i * 2.4, 1.76);
+  for (let i = 0; i < 5; i++) low(5.92 + i * 3.12, 1.76);
+  for (let i = 0; i < 10; i++) low(5.79 + i * 1.45, 1.76, true);
+  yield;
+  for (let i = 0; i < 10; i++) high(-6.24 + i * 2.75, V, -1);
+  for (let i = 0; i < 5; i++) low(5.72 + i * 3.12, V, false, -1);
+  for (const e of [-1, 1]) lantern(k, e * 3.56, 5.62, V - 1);
   yield; k.at(0, 0, 0); // the stair, a flight at a time, between two low walls with a white rail
   const A = [68, 160.5], Z = [109, 173.5], n = 64, a = Math.atan2(Z[1] - A[1], Z[0] - A[0]), l = Math.hypot(Z[0] - A[0], Z[1] - A[1]), nx = -Math.sin(a), nz = Math.cos(a), ST = C('#c3b49a'); const Y = []; let y = 1e9; for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = A[0] + (Z[0] - A[0]) * t, z = A[1] + (Z[1] - A[1]) * t; Y.push(y = Math.min(y - .04, Math.max(ground(x, z), ground(x + nx * 2, z + nz * 2), ground(x - nx * 2, z - nz * 2)) + .22)); k.box(x, y - 1.6, z, l / n / 2 + .02, 2.1, 1.6, i % 8 > 5 ? mul(ST, 1.08) : ST, a, FLOOD); if (i % 20 === 19) yield; }
   const E = [0, 8, 16, 24, 32, 40, 48, 56, 63].map(i => { let m = Y[i]; for (let j = Math.max(0, i - 7); j < Math.min(n, i + 8); j++) { const e = 1 - Math.abs(j - i) / 8; m = Math.max(m, Y[i] + (Y[j] - Y[i]) * e); } const t = i / (n - 1); return [A[0] + (Z[0] - A[0]) * t, m + .95, A[1] + (Z[1] - A[1]) * t]; }), WH = C('#e4dfd2'); for (let i = 1; i < E.length; i++) for (const e of [-1, 1]) { const at = (p, d, h) => [p[0] + nx * e * d, p[1] + h, p[2] + nz * e * d], p = E[i - 1], q = E[i], side = (d, f, h0, h1, c) => k.face(f > 0 === e > 0 ? [at(p, d, h1), at(p, d, h0), at(q, d, h0), at(q, d, h1)] : [at(q, d, h1), at(q, d, h0), at(p, d, h0), at(p, d, h1)], c, FLOOD); side(2.45, 1, -2.6, 0, BUFF); side(2.15, -1, -2.6, 0, BUFF); side(2.52, 1, 0, .16, WH); side(2.08, -1, 0, .16, WH); k.face(e > 0 ? [at(p, 2.08, .16), at(p, 2.52, .16), at(q, 2.52, .16), at(q, 2.08, .16)] : [at(q, 2.08, .16), at(q, 2.52, .16), at(p, 2.52, .16), at(p, 2.08, .16)], WH, FLOOD); }
@@ -156,7 +234,15 @@ function* sharPark(k, s) {
     const R = j.r, w = j.a > 1000 ? 4.6 : 4, G1 = grow(R, w + .45), G2 = grow(R, w + 1.1); k.rim(grow(R, .4), 0, .13, w, PV); const n = R.length; let run = 0; for (let i = 0; i < n; i++) { const e = (i + 1) % n, p = G2[i], q = G2[e], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1.2) continue; const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (J.some(o => o !== j && Math.hypot(o.c[0] - mx, o.c[1] - mz) < Math.sqrt(o.a / 3.14) + 5) || mz > 286 && mz < 298) continue; if (run++ % 4 === 3) { if (l > 3) l5.push([p[0], 0, p[1], i]); continue; } k.box(mx, 0, mz, l / 2 - .15, .42, .62, HG, Math.atan2(q[1] - p[1], q[0] - p[0])); if (run % 4 === 1) k.box(p[0], 0, p[1], .38, .38, .95, C('#c9b48f'), 0, FINE); } yield;
   }
   { const [a, b, c, d, w] = DECKS[0], r = Math.atan2(d - b, c - a), l = Math.hypot(c - a, d - b), wd = C('#7fa39c'); k.box((a + c) / 2, .1, (b + d) / 2, l / 2 + 1.6, w, .5, PV, r); k.box((a + c) / 2, .6, (b + d) / 2, l / 2 + 1.6, w - .25, .03, wd, r); const nx = -Math.sin(r) * (w - .06), nz = Math.cos(r) * (w - .06); for (const e of [-1, 1]) { rail([[a + nx * e, b + nz * e], [a + nx * e + (c - a) * .14, b + nz * e + (d - b) * .14]], .6); rail([[a + nx * e + (c - a) * .42, b + nz * e + (d - b) * .42], [c + nx * e, d + nz * e]], .6); } }
-  for (const [x, z, , , r] of DECKS.slice(1)) { const R = oval(x, z, r, r, 8, .39), side = Math.sign(110 - x); k.ring(R, 0, .6, mul(PV, .8)); k.lid(R, .6, PV); const br = [110.3 - side * 1.4, z]; k.box((x + br[0]) / 2, .1, z, Math.abs(br[0] - x) / 2, 1.1, .5, PV); rail(R.filter(p => Math.sign(110 - x) * (p[0] - x) < r * .75).sort((p, q) => { const f = v => { let t = Math.atan2(v[1] - z, (v[0] - x) * side); return t < 0 ? t + TAU : t; }; return f(p) - f(q); }), .6); for (let i = 0; i < 3; i++) { const t = (i - 1) * 1.1 + (side > 0 ? Math.PI : 0), u = x + Math.cos(t) * r * .62, v = z + Math.sin(t) * r * .62; k.box(u, .6, v, .26, .9, .42, C('#8a5a34'), t, FLOOD); } } yield;
+  for (const [x, z, , , r] of DECKS.slice(1)) { const R = oval(x, z, r, r, 8, .39), side = Math.sign(110 - x); k.ring(R, 0, .6, mul(PV, .8)); k.lid(R, .6, PV); const br = [110.3 - side * 1.4, z]; k.box((x + br[0]) / 2, .1, z, Math.abs(br[0] - x) / 2, 1.1, .5, PV); rail(R.filter(p => Math.sign(110 - x) * (p[0] - x) < r * .75).sort((p, q) => { const f = v => { let t = Math.atan2(v[1] - z, (v[0] - x) * side); return t < 0 ? t + TAU : t; }; return f(p) - f(q); }), .6);
+    for (let i = 0; i < 3; i++) { // slats and cast feet in the old bench footprint
+      const t = (i - 1) * 1.1 + (side > 0 ? Math.PI : 0), c = Math.cos(t), s = Math.sin(t), d = r * .62;
+      const plank = (p, q, y, w, l, h, col) => k.box(x + c * (d + p) - s * q, .6 + y, z + s * (d + p) + c * q, w, l, h, col, t);
+      for (const q of [-.64, .64]) { plank(0, q, 0, .19, .044, .39, BLACK); plank(.16, q, .39, .03, .034, .405, BLACK); }
+      for (let j = -1; j < 2; j++) plank(j * .161, 0, .39, .074, .9, .058, C(j ? '#95613c' : '#855439'));
+      for (const y of [.54, .69]) plank(.21, 0, y, .033, .9, .133, C('#905937'));
+    }
+  } yield;
   for (const [x, z] of [[128, 246], [133, 250], [122, 293], [128, 292], [150, 292], [155, 296], [117, 305], [119, 312], [122, 322], [150, 336], [142, 338], [133, 336], [94, 210], [101, 207], [118, 207], [126, 211]]) { const h = 1.6 + ((x * 7 + z) % 5) * .22; k.turn(x, .1, z, [[.05, 0], [.62, .15], [.66, .6], [.5, h * .62], [.24, h * .9], [.02, h]], HG, 9); } // small clipped cones
   for (const [x, z] of [[104, 206], [121, 206.5], [84, 222], [82.5, 236], [130, 224], [131, 238], [92, 258], [101, 274], [121, 284], [140, 288], [128, 298], [164, 312], [160, 330], [128, 334], [146, 336.5], [124.5, 306]]) l5.push([x, 0, z, (x + z) % 3]); const m = inst(FIVE(), mats.prop, l5.map(([x, , z, r]) => [x, .1, z, r, 1.12])); m.castShadow = true; s.add(m);
   { const x = 118.5, z = 196; k.turn(x, 0, z, [[.34, 0], [.3, .4], [.2, .45], [.12, 24]], ST, 8); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.box(x + Math.cos(a) * .9, 23.7, z + Math.sin(a) * .9, .32, .22, .4, C('#3a3f44'), a); k.box(x + Math.cos(a) * 1.14, 23.75, z + Math.sin(a) * 1.14, .02, .19, .3, [1, .96, .88], a, GLOW); k.bar([x, 23.9, z], [x + Math.cos(a) * .9, 23.9, z + Math.sin(a) * .9], .05, ST); } }
@@ -230,7 +316,7 @@ function* cable(k, s) {
 // ---------------------------------------------------------------- dancing fountains, in every pool the map knows
 function fountain(J, n) {
   return function* (k, s) {
-    k.at(0, 0, 0); const big = J.a > 600, c = n % 3 ? PAL.stone : C('#c9b08a'), w = J.a > 300 ? .55 : .4; if (J.a < 3000) k.rim(J.r, 0, .5, w, c).lid(J.r, .22, C('#3f9fb8'), { k: WATER, s: .8, H: 400 }); const l = J.p.map((p, i) => [p[0], .1, p[1], big ? 2.6 : 1.9, i * .42 + n, i / J.p.length]), [x, z] = J.c, m = J.a > 900 ? 7 : J.a > 200 ? 4 : 1; if (inRing2(J.r, x, z)) for (let i = 0; i < m; i++) { const a = i / Math.max(1, m - 1) * TAU, r = i ? Math.sqrt(J.a) * .16 : 0, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (inRing2(J.r, X, Z)) l.push([X, .1, Z, i ? (big ? 5.2 : 3.4) : big ? 9 : 5, i * .9 + n, i / m]); } s.add(jets(l.filter(p => !onDeck(p[0], p[2]))));
+    k.at(0, 0, 0); const big = J.a > 600, c = n % 3 ? PAL.stone : C('#c9b08a'), w = J.a > 300 ? .55 : .4; if (J.a < 3000) k.rim(J.r, 0, .5, w, c).lid(J.r, .22, C('#3f9fb8'), { k: WATER, s: .8, H: 400 }); const l = J.p.map((p, i) => [p[0], .1, p[1], big ? 2.6 : 1.9, i * .42 + n, i / J.p.length]), [x, z] = J.c, m = J.a > 900 ? 7 : J.a > 200 ? 4 : 1; if (inRing2(J.r, x, z)) for (let i = 0; i < m; i++) { const a = i / Math.max(1, m - 1) * TAU, r = i ? Math.sqrt(J.a) * .16 : 0, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (inRing2(J.r, X, Z)) l.push([X, .1, Z, i ? (big ? 5.2 : 3.4) : big ? 9 : 5, i * .9 + n, i / m]); } s.add(jets(l.filter(p => !onDeck(p[0], p[2])), J.a < 3000 ? J.r : null));
     if (world.quality > .5) pools(s, [[x, z, Math.min(16, Math.sqrt(J.a) * .7)]]);
   };
 }
