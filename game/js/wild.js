@@ -194,12 +194,16 @@ function bore(B, G, glow, k, i, P, R, w) {
 function boreMat() {
   return new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, toneMapped: true, vertexShader: 'attribute vec4 aT;varying vec4 t;varying vec3 n,w;void main(){t=aT;n=normal;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uNight;uniform vec3 uCar,uCam;varying vec4 t;varying vec3 n,w;
 float h(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float ln(float d,float a){float q=fwidth(d)+.001;return 1.-smoothstep(a-q*.5,a+q*.5,abs(d));}
+float ln(float d,float a,float q){return (1.-smoothstep(a-q*.5,a+q*.5,abs(d)))*min(1.,2.*a/q);}
 void main(){ float s=t.x,y=t.y,a=t.z,m=vn(vec2(s*.21,y*1.3))*.6+vn(vec2(s*1.7,y*4.))*.4; vec3 c;
+  // Get pixel widths before the wall, roof and kerb split. A derivative
+  // across a material boundary or a wrapped seam can sparkle even at rest.
+  vec3 px=fwidth(t.xyz)+.001;
   if(y<.055) c=vec3(.20,.195,.19)*(.8+.3*m); else if(y<.3) c=vec3(.42,.41,.39)*(.8+.3*m)*mix(1.,step(.5,fract(s/2.))*.5+.6,step(y,.25)*step(.05,y)*.6);
-  else if(y<3.12){ c=vec3(.80,.77,.69)*(.86+.18*m); c*=1.-.22*ln(fract(s/2.4+.5)-.5,.008)-.2*ln(fract(y/1.2)-.5,.01); float b=y-1.15; c=mix(c,vec3(.78,.16,.12),ln(b-.14,.07)); c=mix(c,vec3(.95),ln(b,.07)); c=mix(c,vec3(.12,.50,.24),ln(b+.14,.07)); c*=.6+.4*smoothstep(.2,1.,y); }
-  else { c=vec3(.40,.385,.36)*(.75+.45*m); c*=1.-.3*ln(fract(s/9.)-.5,.006); }
-  float l=fract(s/8.)-.5, up=abs(abs(a)-4.9), lamp=step(5.55,y)*(1.-smoothstep(.20,.24,up))*(1.-smoothstep(.13,.135,abs(l))); float br=.34+.52*exp(-pow(l*3.1,2.))*(.55+.45*smoothstep(0.,5.,y)); 
+  else if(y<3.12){ c=vec3(.80,.77,.69)*(.86+.18*m); c*=1.-.22*ln(fract(s/2.4+.5)-.5,.008,px.x/2.4)-.2*ln(fract(y/1.2)-.5,.01,px.y/1.2); float b=y-1.15; c=mix(c,vec3(.78,.16,.12),ln(b-.14,.07,px.y)); c=mix(c,vec3(.95),ln(b,.07,px.y)); c=mix(c,vec3(.12,.50,.24),ln(b+.14,.07,px.y)); c*=.6+.4*smoothstep(.2,1.,y); }
+  else { c=vec3(.40,.385,.36)*(.75+.45*m); c*=1.-.3*ln(fract(s/9.)-.5,.006,px.x/9.); }
+  float l=fract(s/8.)-.5, up=abs(abs(a)-4.9), lamp=step(5.55,y)*ln(up,.22,max(.04,px.z))*ln(l,.1325,max(.005,px.x/8.));
+  float br=.34+.52*exp(-9.61*l*l)*(.55+.45*smoothstep(0.,5.,y));
   float day=(1.-uNight)*exp(-max(t.w,0.)/22.); vec3 e=c*(vec3(1.,.83,.60)*br*1.25+vec3(.9,.95,1.)*day*1.3); { float d=length(w-uCar); e+=c*vec3(1.,.95,.85)*.28*exp(-d*d/420.); }
   e=mix(e,vec3(2.1,1.75,1.25),lamp); e=mix(e,vec3(.40,.27,.14),1.-exp(-length(w-uCam)/330.)); gl_FragColor=vec4(e,1.);
   #include <tonemapping_fragment>
