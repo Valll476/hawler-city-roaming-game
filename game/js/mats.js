@@ -195,7 +195,7 @@ const cutaway = trees => `
   float eye=clamp(2.-uCut*2.,0.,1.); float k=smoothstep(${trees ? 'mix(2.24,1.1,eye),mix(3.54,1.95,eye)' : 'mix(2.92,1.2,eye),mix(4.5,2.4,eye)'},r+max(0.,3.-t)*6.); if(t<2.) k=1.;
   ${trees ? '' : `if(t>1.2&&uCut>.5){
     float close=smoothstep(.52,.84,uCut), wall=dot(vW.xz-uCar.xz,uWall.xy)-max(1.65,uWall.z-2.12);
-    k=min(k,1.-close*max(smoothstep(.73,.86,t/L),uWall.w*smoothstep(-.35,.08,wall)));
+    k=min(k,1.-close*max(smoothstep(.73,.86,t/L),uWall.w*smoothstep(-.35,.08,wall)*(1.-smoothstep(4.6,8.4,r)))); // only round the car: the rest of the house stays
   }`}
   k=mix(1.,k,min(1.,uCut*2.)); k=min(k,smoothstep(.9,2.6,length(vW-uCam))); // uCut 1: from above, .5: at eye level, where the camera itself keeps out of the houses
   float b=fract(dot(floor(gl_FragCoord.xy),vec2(.7548776662,.56984029)));

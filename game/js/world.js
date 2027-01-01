@@ -37,7 +37,7 @@ const sun = new T.DirectionalLight(0xffffff, 3), hemi = new T.HemisphereLight(0x
 const TIMES = {
   day: { sun: [0xffefd9, 3.66, [-.61, .79, .33]], hemi: [0xb6d4f6, 0xcbac88, 1.21], bg: 0xcad8e1, top: 0x326ba9, glow: [.34, .29, .20], night: 0, exp: 1.0 },
   sunset: { sun: [0xffb16a, 4.14, [-.91, .258, .34]], hemi: [0x9fb2db, 0xb58263, 1.19], bg: 0xe3b19a, top: 0x405e98, glow: [1.0, .44, .135], night: .32, exp: .99 },
-  night: { sun: [0x9ebaf0, .51, [.57, .72, .34]], hemi: [0x52658b, 0x6b5148, 1.08], bg: 0x252c43, top: 0x050c20, glow: [.05, .06, .09], night: 1, exp: 1.10 }
+  night: { sun: [0x9ebaf0, .68, [.57, .72, .34]], hemi: [0x52658b, 0x6b5148, 1.42], bg: 0x252c43, top: 0x050c20, glow: [.05, .06, .09], night: 1, exp: 1.10 }
 };
 const tone = t => ({ sc: new T.Color(t.sun[0]), si: t.sun[1], d: new T.Vector3(...t.sun[2]).normalize(), hs: new T.Color(t.hemi[0]), hg: new T.Color(t.hemi[1]), hi: t.hemi[2], bg: new T.Color(t.bg), top: new T.Color(t.top), glow: new T.Color().setRGB(...t.glow), n: t.night, e: t.exp });
 const TONE = Object.fromEntries(Object.entries(TIMES).map(([k, t]) => [k, tone(t)])), L = tone(TIMES.day), G = tone(TIMES.day), NUM = ['si', 'hi', 'n', 'e'], COL = ['sc', 'hs', 'hg', 'bg', 'top', 'glow'];
